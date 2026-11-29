@@ -49,6 +49,8 @@ const EMPTY_FORM: FormState = {
   s_amt: "",
 }
 
+// 포트폴리오 탭 진입 시 기본으로 띄우는 차트 종목 (KODEX 200). 보유하지 않아도 차트를 띄운다
+const DEFAULT_CHART_CODE = "069500"
 
 const CHART_PERIODS = [
   { label: "1개월", days: 30 },
@@ -76,7 +78,8 @@ function fmtDate(s: string) {
 export default function StockPage() {
   const [accounts, setAccounts]               = useState<Account[]>([])
   const [holdings, setHoldings]               = useState<StockHolding[]>([])
-  const [selectedCode, setSelectedCode]       = useState<string | null>(null)
+  const [selectedCode, setSelectedCode]       = useState<string | null>(DEFAULT_CHART_CODE)
+  const [listNames, setListNames]             = useState<Record<string, string>>({})  // 보유하지 않은 종목의 이름 (t_stock_list)
   const [marketIndices, setMarketIndices]     = useState<{ kospi: MarketIndex | null; kosdaq: MarketIndex | null }>({ kospi: null, kosdaq: null })
   const [dailyPrices, setDailyPrices]     = useState<DailyPrice[]>([])
   const [chartLoading, setChartLoading]   = useState(false)
@@ -148,10 +151,11 @@ export default function StockPage() {
     loadMarketIndices()
     getAccounts().then(setAccounts)
     getDividendStockCodes().then(setDivCodes)
-    loadHoldings().then((h) => {
-      if (h.length > 0) {
-        setSelectedCode(h[0].stock_code)
-      }
+    loadHoldings()
+    // 기본 차트 종목을 보유하지 않았을 때 제목에 코드 대신 종목명을 띄우려고 미리 읽어 둔다
+    searchStockList(DEFAULT_CHART_CODE).then((rows) => {
+      const hit = rows.find((r) => r.code === DEFAULT_CHART_CODE)
+      if (hit) setListNames({ [hit.code]: hit.name })
     })
     loadTransactions()
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -355,7 +359,8 @@ export default function StockPage() {
     }
   })
   const showReturn  = comparing && chartMode === "return"
-  const stockNameOf = (code: string | null) => holdings.find(h => h.stock_code === code)?.stock_name ?? code ?? ""
+  const stockNameOf = (code: string | null) =>
+    holdings.find(h => h.stock_code === code)?.stock_name ?? (code ? listNames[code] : undefined) ?? code ?? ""
 
   function clearCompare() {
     compareReq.current = null

@@ -407,7 +407,8 @@ ON CONFLICT DO NOTHING;
 | 상태 | 타입 | 설명 |
 |------|------|------|
 | `holdings` | `StockHolding[]` | 보유 종목 목록 |
-| `selectedCode` | `string \| null` | 차트 표시 대상 종목코드 |
+| `selectedCode` | `string \| null` | 차트 표시 대상 종목코드. 초기값 `DEFAULT_CHART_CODE` (`069500`, KODEX 200 — `page.tsx` 상수) |
+| `listNames` | `Record<string, string>` | 보유하지 않은 종목의 이름. 마운트 시 `searchStockList(DEFAULT_CHART_CODE)` 로 채워 `stockNameOf` 가 보유 종목 다음으로 참조 |
 | `marketIndices` | `{ kospi, kosdaq }` | 코스피·코스닥 지수 |
 | `dailyPrices` | `DailyPrice[]` | 선택 종목 일별 주가 |
 | `compareCode` | `string \| null` | 주가 비교 대상 종목코드. `selectedCode` 가 바뀌면 `null` 로 초기화 |
