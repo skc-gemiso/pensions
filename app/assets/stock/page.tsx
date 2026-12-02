@@ -127,6 +127,17 @@ export default function StockPage() {
   const [showStockDrop, setShowStockDrop] = useState(false)
   const blurTimer   = useRef<ReturnType<typeof setTimeout> | null>(null)
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const tooltipHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // 매입 내역 툴팁 — 행에서 벗어나도 잠깐 기다려, 그 사이 툴팁 안으로 들어오면 유지한다 (스크롤용)
+  function cancelTooltipHide() {
+    if (tooltipHideTimer.current) clearTimeout(tooltipHideTimer.current)
+    tooltipHideTimer.current = null
+  }
+  function scheduleTooltipHide() {
+    cancelTooltipHide()
+    tooltipHideTimer.current = setTimeout(() => setTooltip(null), 150)
+  }
 
   const loadHoldings = useCallback(async () => {
     const h = await getHoldings()
@@ -684,15 +695,17 @@ export default function StockPage() {
                               key={`${accNo}-${r.stock_code}`}
                               onClick={() => toggleCompare(r.stock_code)}
                               onMouseEnter={(e) => {
+                                cancelTooltipHide()
                                 const rect = e.currentTarget.getBoundingClientRect()
                                 setTooltip({
                                   code: r.stock_code,
                                   account_no: r.account_no,
                                   x: Math.min(rect.left, window.innerWidth - 580),
-                                  y: rect.bottom + 4,
+                                  // 행에 살짝 겹쳐 띄운다 — 틈이 있으면 툴팁으로 옮겨 가는 사이 아래 행에 호버가 걸린다
+                                  y: rect.bottom - 2,
                                 })
                               }}
-                              onMouseLeave={() => setTooltip(null)}
+                              onMouseLeave={scheduleTooltipHide}
                               className={`transition-colors border-t border-gray-100 ${
                                 isBase ? "bg-blue-50"
                                   : cmpColor ? "cursor-pointer bg-orange-50" : "cursor-pointer hover:bg-gray-50"
@@ -1123,8 +1136,10 @@ export default function StockPage() {
           const buyTxs   = txMap[`${tooltip.account_no}::${tooltip.code}`] ?? []
           return (
             <div
-              className="fixed z-40 bg-white border border-gray-200 rounded-xl shadow-2xl p-4 w-[560px] pointer-events-none"
+              className="fixed z-40 bg-white border border-gray-200 rounded-xl shadow-2xl p-4 w-[560px]"
               style={{ top: tooltip.y, left: tooltip.x }}
+              onMouseEnter={cancelTooltipHide}
+              onMouseLeave={() => setTooltip(null)}
             >
               <div className="flex items-center justify-between mb-2">
                 <p className="text-xs font-semibold text-gray-700">
@@ -1138,8 +1153,10 @@ export default function StockPage() {
               {buyTxs.length === 0 ? (
                 <p className="text-xs text-gray-500">매입 내역 없음</p>
               ) : (
+                // 10건 정도 높이로 자르고 넘치면 스크롤 (툴팁 안으로 마우스를 옮겨 휠로 내린다)
+                <div className="max-h-[272px] overflow-y-auto">
                 <table className="w-full text-xs">
-                  <thead>
+                  <thead className="sticky top-0 bg-white">
                     <tr className="text-gray-500 border-b border-gray-100">
                       <th className="text-left pb-1">매입일</th>
                       <th className="text-right pb-1">수량</th>
@@ -1174,6 +1191,7 @@ export default function StockPage() {
                     })}
                   </tbody>
                 </table>
+                </div>
               )}
             </div>
           )
