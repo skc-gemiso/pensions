@@ -53,6 +53,13 @@ const EMPTY_FORM: FormState = {
 const BASE_CHART_CODE = "069500"
 // 비교 종목 선 색 — 추가한 순서대로 돌려 쓴다 (기준 종목은 파랑)
 const COMPARE_COLORS = ["#ea580c", "#16a34a", "#9333ea", "#db2777", "#0891b2", "#ca8a04"]
+// 일자별 주가 목록 열 제목용 약자 (운용사 + 핵심어). 없는 종목은 종목명 그대로
+const STOCK_ABBR: Record<string, string> = {
+  "069500": "KODEX200",
+  "498400": "KODEX 타겟위클리",
+  "0094M0": "RISE 밸류업",
+  "0183J0": "TIGER 우주",
+}
 
 const CHART_PERIODS = [
   { label: "1개월", days: 30 },
@@ -349,6 +356,7 @@ export default function StockPage() {
     return {
       code,
       name:  stockNameOf(code),
+      abbr:  STOCK_ABBR[code] ?? stockNameOf(code),
       color: COMPARE_COLORS[i % COMPARE_COLORS.length],
       idx,
       base:  chartData.map(r => idx.get(r.date)?.amt).find(v => v != null) ?? null,
@@ -900,9 +908,10 @@ export default function StockPage() {
                                   {h}
                                 </th>
                               ))}
-                              {compareSeries.flatMap((s) => [`${s.name} 종가`, `${s.name} 등락률`].map((h) => (
+                              {compareSeries.flatMap((s) => [`${s.abbr} 종가`, `${s.abbr} 등락률`].map((h) => (
                                 <th
                                   key={`${s.code}-${h}`}
+                                  title={s.name}
                                   className="px-3 py-2 text-xs font-semibold whitespace-nowrap text-right bg-orange-50"
                                   style={{ color: s.color }}
                                 >
