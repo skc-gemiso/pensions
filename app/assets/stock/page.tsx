@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useCallback, useRef, useMemo } from "react"
+import { Fragment, useEffect, useState, useCallback, useRef, useMemo } from "react"
 import AppLayout from "@/components/AppLayout"
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -49,8 +49,10 @@ const EMPTY_FORM: FormState = {
   s_amt: "",
 }
 
-// 포트폴리오 탭 진입 시 기본으로 띄우는 차트 종목 (KODEX 200). 보유하지 않아도 차트를 띄운다
-const DEFAULT_CHART_CODE = "069500"
+// 차트 기준 종목 (KODEX 200). 항상 이 종목을 띄우고 보유 종목을 비교 대상으로 겹친다. 보유하지 않아도 차트를 띄운다
+const BASE_CHART_CODE = "069500"
+// 비교 종목 선 색 — 추가한 순서대로 돌려 쓴다 (기준 종목은 파랑)
+const COMPARE_COLORS = ["#ea580c", "#16a34a", "#9333ea", "#db2777", "#0891b2", "#ca8a04"]
 
 const CHART_PERIODS = [
   { label: "1개월", days: 30 },
@@ -78,15 +80,14 @@ function fmtDate(s: string) {
 export default function StockPage() {
   const [accounts, setAccounts]               = useState<Account[]>([])
   const [holdings, setHoldings]               = useState<StockHolding[]>([])
-  const [selectedCode, setSelectedCode]       = useState<string | null>(DEFAULT_CHART_CODE)
   const [listNames, setListNames]             = useState<Record<string, string>>({})  // 보유하지 않은 종목의 이름 (t_stock_list)
   const [marketIndices, setMarketIndices]     = useState<{ kospi: MarketIndex | null; kosdaq: MarketIndex | null }>({ kospi: null, kosdaq: null })
   const [dailyPrices, setDailyPrices]     = useState<DailyPrice[]>([])
   const [chartLoading, setChartLoading]   = useState(false)
   const [chartDays, setChartDays]         = useState(365)
-  // 주가 비교 — 선택 종목 차트에 겹쳐 그릴 종목. 선택 종목이 바뀌면 해제한다
-  const [compareCode, setCompareCode]     = useState<string | null>(null)
-  const [comparePrices, setComparePrices] = useState<DailyPrice[]>([])
+  // 주가 비교 — 기준 종목(KODEX 200) 차트에 겹쳐 그릴 종목들 (추가한 순서 유지)
+  const [compareCodes, setCompareCodes]   = useState<string[]>([])
+  const [comparePrices, setComparePrices] = useState<Record<string, DailyPrice[]>>({})
   const [chartMode, setChartMode]         = useState<"price" | "return">("price")
   const [fetchingNaver, setFetchingNaver] = useState(false)
   const [showDivModal, setShowDivModal]   = useState(false)
@@ -119,7 +120,6 @@ export default function StockPage() {
   const [showStockDrop, setShowStockDrop] = useState(false)
   const blurTimer   = useRef<ReturnType<typeof setTimeout> | null>(null)
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const compareReq  = useRef<string | null>(null)
 
   const loadHoldings = useCallback(async () => {
     const h = await getHoldings()
@@ -152,22 +152,17 @@ export default function StockPage() {
     getAccounts().then(setAccounts)
     getDividendStockCodes().then(setDivCodes)
     loadHoldings()
-    // 기본 차트 종목을 보유하지 않았을 때 제목에 코드 대신 종목명을 띄우려고 미리 읽어 둔다
-    searchStockList(DEFAULT_CHART_CODE).then((rows) => {
-      const hit = rows.find((r) => r.code === DEFAULT_CHART_CODE)
+    loadDailyPrices(BASE_CHART_CODE)
+    // 기준 종목을 보유하지 않았을 때 제목에 코드 대신 종목명을 띄우려고 미리 읽어 둔다
+    searchStockList(BASE_CHART_CODE).then((rows) => {
+      const hit = rows.find((r) => r.code === BASE_CHART_CODE)
       if (hit) setListNames({ [hit.code]: hit.name })
     })
     loadTransactions()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  useEffect(() => {
-    if (selectedCode) loadDailyPrices(selectedCode)
-    else setDailyPrices([])
-  }, [selectedCode, loadDailyPrices])
-
   // t_stock_list default_yn='Y' 기준 전체 수집
-  // codeToLoad: daily prices 로드할 종목코드 (state의 selectedCode 대신)
   // silent: true면 완료 alert 생략
   // 분배금 이력 + 계좌별 환산을 함께 다시 읽는다 (둘 다 t_etf_dividend 기준)
   async function reloadDividend(code = divCode) {
@@ -213,7 +208,7 @@ export default function StockPage() {
     }
   }
 
-  async function handleFetchNaver(codeToLoad?: string | null, silent = false) {
+  async function handleFetchNaver(silent = false) {
     setFetchingNaver(true)
     try {
       const defaultStocks = await getDefaultStockList()
@@ -223,9 +218,9 @@ export default function StockPage() {
         catch { /* 개별 실패 무시 */ }
       }
       await loadHoldings()
-      const code = codeToLoad !== undefined ? codeToLoad : selectedCode
-      if (code) await loadDailyPrices(code)
-      if (compareCode) setComparePrices(await getDailyPrices(compareCode))
+      await loadDailyPrices(BASE_CHART_CODE)
+      const fresh = await Promise.all(compareCodes.map(async (c) => [c, await getDailyPrices(c)] as const))
+      setComparePrices(Object.fromEntries(fresh))
       await loadMarketIndices()
       if (!silent) alert(`${defaultStocks.length}개 종목 최신화 완료 (${total}건 저장)`)
     } catch (e) {
@@ -341,47 +336,57 @@ export default function StockPage() {
     ? chartData.reduce((s, r) => s + r.amt, 0) / chartData.length
     : null
 
-  // 주가 비교 — 날짜는 선택 종목 기준, 비교 종목은 같은 날짜 주가를 붙인다 (없으면 null → 선이 끊긴다)
-  const comparing   = compareCode != null
-  const compareIdx  = new Map(comparePrices.map(p => [p.s_date, p]))
-  const mainBase    = chartData[0]?.amt ?? null
-  const compareBase = chartData.map(r => compareIdx.get(r.date)?.amt).find(v => v != null) ?? null
-  const toReturn    = (v: number | null | undefined, base: number | null) =>
+  const stockNameOf = (code: string) =>
+    holdings.find(h => h.stock_code === code)?.stock_name ?? listNames[code] ?? code
+
+  // 주가 비교 — 날짜는 기준 종목 기준, 비교 종목은 같은 날짜 주가를 붙인다 (없으면 null → 선이 끊긴다)
+  const comparing = compareCodes.length > 0
+  const toReturn  = (v: number | null | undefined, base: number | null) =>
     v != null && base ? Math.round((v / base - 1) * 10000) / 100 : null
-  const compareChartData = chartData.map(r => {
-    const cmp = compareIdx.get(r.date)
+  const mainBase  = chartData[0]?.amt ?? null
+  const compareSeries = compareCodes.map((code, i) => {
+    const idx = new Map((comparePrices[code] ?? []).map(p => [p.s_date, p]))
     return {
-      ...r,
-      cmp_amt:    cmp?.amt ?? null,
-      cmp_rate:   cmp?.e_rate ?? null,
-      main_ret:   toReturn(r.amt, mainBase),
-      cmp_ret:    toReturn(cmp?.amt, compareBase),
+      code,
+      name:  stockNameOf(code),
+      color: COMPARE_COLORS[i % COMPARE_COLORS.length],
+      idx,
+      base:  chartData.map(r => idx.get(r.date)?.amt).find(v => v != null) ?? null,
     }
   })
-  const showReturn  = comparing && chartMode === "return"
-  const stockNameOf = (code: string | null) =>
-    holdings.find(h => h.stock_code === code)?.stock_name ?? (code ? listNames[code] : undefined) ?? code ?? ""
-
-  function clearCompare() {
-    compareReq.current = null
-    setCompareCode(null)
-    setComparePrices([])
-    setChartMode("price")
-  }
-
-  function pickChartStock(code: string | null) {
-    setSelectedCode(code)
-    clearCompare()
-  }
+  const compareColorOf = (code: string) => compareSeries.find(s => s.code === code)?.color
+  // 차트용 — 비교 종목마다 amt_{코드} / ret_{코드} 키를 붙인다
+  const compareChartData = chartData.map(r => {
+    const extra: Record<string, number | null> = {}
+    for (const s of compareSeries) {
+      const p = s.idx.get(r.date)
+      extra[`amt_${s.code}`] = p?.amt ?? null
+      extra[`ret_${s.code}`] = toReturn(p?.amt, s.base)
+    }
+    return Object.assign({ ...r, main_ret: toReturn(r.amt, mainBase) }, extra)
+  })
+  const showReturn = comparing && chartMode === "return"
 
   async function toggleCompare(code: string) {
-    if (compareCode === code) { clearCompare(); return }
-    setCompareCode(code)
-    setComparePrices([])
-    compareReq.current = code
+    if (code === BASE_CHART_CODE) return
+    if (compareCodes.includes(code)) {
+      const next = compareCodes.filter(c => c !== code)
+      setCompareCodes(next)
+      setComparePrices(prev => { const rest = { ...prev }; delete rest[code]; return rest })
+      if (next.length === 0) setChartMode("price")
+      return
+    }
+    setCompareCodes(prev => [...prev, code])
     const prices = await getDailyPrices(code)
-    // 응답 전에 다른 종목으로 바꿨으면 늦게 온 결과는 버린다
-    if (compareReq.current === code) setComparePrices(prices)
+    setComparePrices(prev => ({ ...prev, [code]: prices }))
+  }
+
+  // 분배금 팝업 — 보유 종목 행의 `분배금` 버튼으로 연다
+  async function openDividend(code: string) {
+    setDivCode(code)
+    setDivHistory([]); setMonthlyAcctDiv([])
+    await reloadDividend(code)
+    setShowDivModal(true)
   }
 
   // t_stock_amt 최신 저장가 기반 포트폴리오 계산
@@ -576,14 +581,9 @@ export default function StockPage() {
                   </h2>
                 </div>
                 <div className="flex items-center gap-2">
-                  {selectedCode && divCodes.includes(selectedCode) && (
+                  {divCodes.includes(BASE_CHART_CODE) && (
                     <button
-                      onClick={async () => {
-                        setDivCode(selectedCode)
-                        setDivHistory([]); setMonthlyAcctDiv([])
-                        await reloadDividend(selectedCode)
-                        setShowDivModal(true)
-                      }}
+                      onClick={() => openDividend(BASE_CHART_CODE)}
                       className="text-xs px-3 py-1.5 border border-amber-400 text-amber-700 bg-amber-50 rounded-lg hover:bg-amber-100 whitespace-nowrap font-medium"
                     >
                       분배금 수익율 조회
@@ -596,16 +596,14 @@ export default function StockPage() {
                   >
                     {fetchingNaver ? "가져오는 중..." : "네이버 주가 가져오기"}
                   </button>
-                  {selectedCode && (
-                    <a
-                      href={`https://finance.naver.com/item/sise.naver?code=${selectedCode}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs px-3 py-1.5 border border-gray-300 text-gray-600 rounded-lg hover:bg-gray-50 whitespace-nowrap"
-                    >
-                      네이버 금융 →
-                    </a>
-                  )}
+                  <a
+                    href={`https://finance.naver.com/item/sise.naver?code=${BASE_CHART_CODE}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs px-3 py-1.5 border border-gray-300 text-gray-600 rounded-lg hover:bg-gray-50 whitespace-nowrap"
+                  >
+                    네이버 금융 →
+                  </a>
                 </div>
               </div>
               {portfolioByAccount.size === 0 ? (
@@ -670,10 +668,13 @@ export default function StockPage() {
                               </div>
                             </td>
                           </tr>
-                          {rows.map((r) => (
+                          {rows.map((r) => {
+                            const isBase   = r.stock_code === BASE_CHART_CODE
+                            const cmpColor = compareColorOf(r.stock_code)
+                            return (
                             <tr
                               key={`${accNo}-${r.stock_code}`}
-                              onClick={() => pickChartStock(selectedCode === r.stock_code ? null : r.stock_code)}
+                              onClick={() => toggleCompare(r.stock_code)}
                               onMouseEnter={(e) => {
                                 const rect = e.currentTarget.getBoundingClientRect()
                                 setTooltip({
@@ -684,24 +685,37 @@ export default function StockPage() {
                                 })
                               }}
                               onMouseLeave={() => setTooltip(null)}
-                              className={`cursor-pointer transition-colors border-t border-gray-100 ${
-                                selectedCode === r.stock_code ? "bg-blue-50"
-                                  : compareCode === r.stock_code ? "bg-orange-50" : "hover:bg-gray-50"
+                              className={`transition-colors border-t border-gray-100 ${
+                                isBase ? "bg-blue-50"
+                                  : cmpColor ? "cursor-pointer bg-orange-50" : "cursor-pointer hover:bg-gray-50"
                               }`}
                             >
                               <td className="px-3 py-2 whitespace-nowrap">
-                                {selectedCode && selectedCode !== r.stock_code && (
-                                  <button
-                                    onClick={(e) => { e.stopPropagation(); toggleCompare(r.stock_code) }}
-                                    className={`text-xs px-2 py-0.5 rounded border whitespace-nowrap ${
-                                      compareCode === r.stock_code
-                                        ? "border-orange-500 bg-orange-500 text-white hover:bg-orange-600"
-                                        : "border-orange-300 text-orange-600 bg-white hover:bg-orange-50"
-                                    }`}
-                                  >
-                                    {compareCode === r.stock_code ? "비교 해제" : "주가 비교"}
-                                  </button>
-                                )}
+                                <div className="flex items-center gap-1">
+                                  {isBase ? (
+                                    <span className="text-xs px-2 py-0.5 rounded border border-blue-300 text-blue-600 bg-white">기준</span>
+                                  ) : (
+                                    <button
+                                      onClick={(e) => { e.stopPropagation(); toggleCompare(r.stock_code) }}
+                                      className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded border whitespace-nowrap ${
+                                        cmpColor
+                                          ? "border-gray-400 bg-white text-gray-800 hover:bg-gray-50"
+                                          : "border-orange-300 text-orange-600 bg-white hover:bg-orange-50"
+                                      }`}
+                                    >
+                                      {cmpColor && <span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: cmpColor }} />}
+                                      {cmpColor ? "비교 해제" : "주가 비교"}
+                                    </button>
+                                  )}
+                                  {divCodes.includes(r.stock_code) && (
+                                    <button
+                                      onClick={(e) => { e.stopPropagation(); openDividend(r.stock_code) }}
+                                      className="text-xs px-2 py-0.5 rounded border border-amber-400 text-amber-700 bg-amber-50 hover:bg-amber-100 whitespace-nowrap"
+                                    >
+                                      분배금
+                                    </button>
+                                  )}
+                                </div>
                               </td>
                               <td className="px-3 py-2 font-mono text-xs text-gray-700">{r.stock_code}</td>
                               <td className="px-3 py-2 text-gray-900 font-medium whitespace-nowrap">
@@ -734,7 +748,8 @@ export default function StockPage() {
                                 {r.pnlRate != null ? `${r.pnlRate > 0 ? "+" : ""}${fmt(r.pnlRate, 2)}%` : "-"}
                               </td>
                             </tr>
-                          ))}
+                            )
+                          })}
                         </tbody>
                       )
                     })}
@@ -744,11 +759,14 @@ export default function StockPage() {
             </div>
 
             {/* 차트 패널 */}
-            {selectedCode && (
+            {(
               <div className="bg-white rounded-xl border border-gray-200 p-4 space-y-4">
                 <h2 className="text-sm font-semibold text-gray-800">
-                  {stockNameOf(selectedCode)}
-                  {comparing && <span className="text-orange-600"> vs {stockNameOf(compareCode)}</span>} 일별 주가
+                  <span className="text-blue-600">{stockNameOf(BASE_CHART_CODE)}</span>
+                  {compareSeries.map((s, i) => (
+                    <span key={s.code} style={{ color: s.color }}>{i === 0 ? " vs " : " · "}{s.name}</span>
+                  ))} 일별 주가
+                  {!comparing && <span className="ml-2 text-xs font-normal text-gray-400">보유 종목 행을 누르면 비교 종목으로 겹쳐 볼 수 있습니다</span>}
                 </h2>
 
                 {/* 기간 선택 + 비교 표시 방식 */}
@@ -814,7 +832,7 @@ export default function StockPage() {
                           <YAxis
                             yAxisId="right"
                             orientation="right"
-                            tick={{ fontSize: 10, fill: "#ea580c" }}
+                            tick={{ fontSize: 10, fill: "#6b7280" }}
                             tickFormatter={(v) => fmt(Number(v))}
                             domain={["auto", "auto"]}
                             width={72}
@@ -851,19 +869,20 @@ export default function StockPage() {
                           stroke="#2563eb"
                           dot={false}
                           strokeWidth={2}
-                          name={comparing ? stockNameOf(selectedCode) : "종가"}
+                          name={comparing ? stockNameOf(BASE_CHART_CODE) : "종가"}
                         />
-                        {comparing && (
+                        {compareSeries.map((s) => (
                           <Line
+                            key={s.code}
                             yAxisId={showReturn ? "left" : "right"}
                             type="monotone"
-                            dataKey={showReturn ? "cmp_ret" : "cmp_amt"}
-                            stroke="#ea580c"
+                            dataKey={showReturn ? `ret_${s.code}` : `amt_${s.code}`}
+                            stroke={s.color}
                             dot={false}
                             strokeWidth={2}
-                            name={stockNameOf(compareCode)}
+                            name={s.name}
                           />
-                        )}
+                        ))}
                       </LineChart>
                     </ResponsiveContainer>
 
@@ -873,18 +892,23 @@ export default function StockPage() {
                         <table className="w-full text-sm">
                           <thead className="bg-gray-50 sticky top-0">
                             <tr>
-                              {["날짜", "종가", "전일 대비", "등락률", "거래량",
-                                ...(comparing ? [`${stockNameOf(compareCode)} 종가`, `${stockNameOf(compareCode)} 등락률`] : []),
-                              ].map((h, i) => (
+                              {["날짜", "종가", "전일 대비", "등락률", "거래량"].map((h, i) => (
                                 <th
-                                  key={i}
-                                  className={`px-3 py-2 text-xs font-semibold whitespace-nowrap ${i === 0 ? "text-left" : "text-right"} ${
-                                    i >= 5 ? "text-orange-700 bg-orange-50" : "text-gray-700"
-                                  }`}
+                                  key={h}
+                                  className={`px-3 py-2 text-xs font-semibold whitespace-nowrap text-gray-700 ${i === 0 ? "text-left" : "text-right"}`}
                                 >
                                   {h}
                                 </th>
                               ))}
+                              {compareSeries.flatMap((s) => [`${s.name} 종가`, `${s.name} 등락률`].map((h) => (
+                                <th
+                                  key={`${s.code}-${h}`}
+                                  className="px-3 py-2 text-xs font-semibold whitespace-nowrap text-right bg-orange-50"
+                                  style={{ color: s.color }}
+                                >
+                                  {h}
+                                </th>
+                              )))}
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-gray-100">
@@ -906,16 +930,20 @@ export default function StockPage() {
                                   <td className="px-3 py-1.5 text-right text-gray-600">
                                     {volume != null ? fmt(volume) : "-"}
                                   </td>
-                                  {comparing && (
-                                    <>
-                                      <td className="px-3 py-1.5 text-right font-medium text-gray-900 bg-orange-50/40">
-                                        {row.cmp_amt != null ? `${fmt(row.cmp_amt)}원` : "-"}
-                                      </td>
-                                      <td className={`px-3 py-1.5 text-right font-medium bg-orange-50/40 ${cc(row.cmp_rate)}`}>
-                                        {row.cmp_rate != null ? `${row.cmp_rate > 0 ? "+" : ""}${fmt(row.cmp_rate, 2)}%` : "-"}
-                                      </td>
-                                    </>
-                                  )}
+                                  {compareSeries.map((s) => {
+                                    const cmp     = s.idx.get(row.date)
+                                    const cmpRate = cmp?.e_rate ?? null
+                                    return (
+                                      <Fragment key={s.code}>
+                                        <td className="px-3 py-1.5 text-right font-medium text-gray-900 bg-orange-50/40">
+                                          {cmp?.amt != null ? `${fmt(cmp.amt)}원` : "-"}
+                                        </td>
+                                        <td className={`px-3 py-1.5 text-right font-medium bg-orange-50/40 ${cc(cmpRate)}`}>
+                                          {cmpRate != null ? `${cmpRate > 0 ? "+" : ""}${fmt(cmpRate, 2)}%` : "-"}
+                                        </td>
+                                      </Fragment>
+                                    )
+                                  })}
                                 </tr>
                               )
                             })}

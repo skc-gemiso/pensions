@@ -407,12 +407,11 @@ ON CONFLICT DO NOTHING;
 | 상태 | 타입 | 설명 |
 |------|------|------|
 | `holdings` | `StockHolding[]` | 보유 종목 목록 |
-| `selectedCode` | `string \| null` | 차트 표시 대상 종목코드. 초기값 `DEFAULT_CHART_CODE` (`069500`, KODEX 200 — `page.tsx` 상수) |
-| `listNames` | `Record<string, string>` | 보유하지 않은 종목의 이름. 마운트 시 `searchStockList(DEFAULT_CHART_CODE)` 로 채워 `stockNameOf` 가 보유 종목 다음으로 참조 |
+| `listNames` | `Record<string, string>` | 보유하지 않은 종목의 이름. 마운트 시 `searchStockList(BASE_CHART_CODE)` 로 채워 `stockNameOf` 가 보유 종목 다음으로 참조 |
 | `marketIndices` | `{ kospi, kosdaq }` | 코스피·코스닥 지수 |
-| `dailyPrices` | `DailyPrice[]` | 선택 종목 일별 주가 |
-| `compareCode` | `string \| null` | 주가 비교 대상 종목코드. `selectedCode` 가 바뀌면 `null` 로 초기화 |
-| `comparePrices` | `DailyPrice[]` | 비교 종목 일별 주가 (`getDailyPrices` 재사용). 차트·테이블에는 선택 종목 날짜 기준으로 붙인다 |
+| `dailyPrices` | `DailyPrice[]` | 기준 종목 일별 주가. 기준 종목은 상태가 아닌 상수 `BASE_CHART_CODE` (`069500`, KODEX 200 — `page.tsx`) 로 고정 |
+| `compareCodes` | `string[]` | 주가 비교 대상 종목코드 (추가한 순서). 순서대로 `COMPARE_COLORS` 색을 받는다. 기준 종목은 들어가지 않는다 |
+| `comparePrices` | `Record<string, DailyPrice[]>` | 비교 종목별 일별 주가 (`getDailyPrices` 재사용). 차트에는 기준 종목 날짜 기준으로 `amt_{코드}` / `ret_{코드}` 키로 붙인다 |
 | `chartMode` | `"price" \| "return"` | 비교 차트 표시 방식. `price` = 실제 주가(비교 종목 오른쪽 Y축), `return` = 기간 첫날 대비 수익률(%) |
 | `chartDays` | `number` | 차트 기간 필터 (30/90/180/365/9999) |
 | `transactions` | `StockTransaction[]` | 전체 거래 내역 |
