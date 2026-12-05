@@ -69,13 +69,14 @@ const CHART_PERIODS = [
   { label: "전체",  days: 9999 },
 ]
 
-// 종목명 앞 브랜드로 운용사 분배금 공시 페이지를 고른다 (collector/etf-dividend 의 BRAND_TO_HOUSE 와 같은 기준).
+// 종목명 앞 브랜드로 운용사 분배금 공시 페이지를 고른다 (KODEX→삼성, TIGER→미래에셋, RISE·KBSTAR→KB).
 // 운용사 페이지는 종목코드로 바로 가는 주소가 없어 전 종목 목록이 열린다
 function dividendDisclosureLink(stockName: string): { label: string; url: string } {
   const brand = stockName.trim().split(/\s+/)[0]?.toUpperCase()
   if (brand === "KODEX") return { label: "삼성 분배금 공시", url: "https://www.samsungfund.com/etf/product/distribution.do" }
   if (brand === "TIGER") return { label: "미래에셋 분배금 공시", url: "https://investments.miraeasset.com/tigeretf/ko/distribution/overall/list.do" }
-  if (brand === "RISE" || brand === "KBSTAR") return { label: "KB 분배금 공지", url: "https://kbam.co.kr/support/notice" }
+  // KB 는 공지 게시판에 '○월 중순 분배금 지급 안내' 로 올린다. 보유 종목(0094M0)이 월중배당이라 중순 글만 검색해 연다
+  if (brand === "RISE" || brand === "KBSTAR") return { label: "KB 분배금 공지", url: `https://kbam.co.kr/support/notice?q=${encodeURIComponent("중순 분배금")}` }
   return { label: "분배금 검색", url: `https://search.naver.com/search.naver?query=${encodeURIComponent(`${stockName} 분배금`)}` }
 }
 

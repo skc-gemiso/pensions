@@ -2,6 +2,18 @@
 
 ---
 
+## 2026-12-05
+
+### ETF 분배금 수집기 제거
+- `collector/etf-dividend/` 와 `.github/workflows/etf-dividend-collect.yml` 삭제
+- GitHub 러너(해외 IP)에서 미래에셋은 '안내' 페이지로 차단, 삼성·KB 는 접속 타임아웃 —
+  2026-11-19 이후 15회 중 11회 실패(세 운용사 모두 실패 시 exit 1)
+- 분배금(`t_etf_dividend`)은 분배금 팝업에서 수동 입력으로 복귀. 기존 데이터·운용사 공시 링크·
+  계좌 입금 재생성(`/api/cron/stock-sync`)은 그대로
+- DB 접속 secrets(`PENSION_SIM_DB_*`)는 다른 수집 워크플로가 함께 써서 유지
+
+---
+
 ## 2026-07-30
 
 ### 접근 통제 강화 — v026
