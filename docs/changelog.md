@@ -4,6 +4,11 @@
 
 ## 2026-12-05
 
+### ETF 보유종목 수집 — 러너 OS 고정
+- `ubuntu-latest` 가 Ubuntu 26.04 로 바뀌어 `playwright install chromium --with-deps` 가 실패
+  ("Playwright does not support chromium on ubuntu26.04-x64", Playwright 1.60.0)
+- `.github/workflows/etf-collect.yml` 의 `runs-on` 을 `ubuntu-24.04` 로 고정
+
 ### ETF 분배금 수집기 제거
 - `collector/etf-dividend/` 와 `.github/workflows/etf-dividend-collect.yml` 삭제
 - GitHub 러너(해외 IP)에서 미래에셋은 '안내' 페이지로 차단, 삼성·KB 는 접속 타임아웃 —

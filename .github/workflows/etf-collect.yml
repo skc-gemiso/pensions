@@ -7,7 +7,9 @@ on:
 
 jobs:
   collect:
-    runs-on: ubuntu-latest
+    # ubuntu-latest 가 26.04 로 바뀌면서 Playwright 1.60 이 chromium 설치를 거부한다
+    # ("Playwright does not support chromium on ubuntu26.04-x64"). 지원 OS 로 고정한다
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:
