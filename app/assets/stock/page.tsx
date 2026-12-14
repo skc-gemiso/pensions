@@ -4,7 +4,7 @@ import { Fragment, useEffect, useState, useCallback, useRef, useMemo } from "rea
 import AppLayout from "@/components/AppLayout"
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, ReferenceLine, Legend,
+  ResponsiveContainer, ReferenceLine, Legend, ScatterChart, Scatter,
 } from "recharts"
 import { fmt, cc } from "@/lib/fmt"
 
@@ -96,7 +96,9 @@ export default function StockPage() {
   // 주가 비교 — 기준 종목(KODEX 200) 차트에 겹쳐 그릴 종목들 (추가한 순서 유지)
   const [compareCodes, setCompareCodes]   = useState<string[]>([])
   const [comparePrices, setComparePrices] = useState<Record<string, DailyPrice[]>>({})
-  const [chartMode, setChartMode]         = useState<"price" | "return">("return")   // 비교 시 기본은 수익률 — 이중축 주가는 선 간격이 의미 없다
+  const [chartMode, setChartMode]         = useState<"price" | "return" | "relative">("return")   // 비교 시 기본은 수익률 — 이중축 주가는 선 간격이 의미 없다
+  const [withTR, setWithTR]               = useState(false)   // 분배금 포함 총수익률 점선 (수익률·상대강도 모드)
+  const [showScatter, setShowScatter]     = useState(false)   // 일간 등락률 산점도
   const [fetchingNaver, setFetchingNaver] = useState(false)
   const [showDivModal, setShowDivModal]   = useState(false)
   // 분배금 팝업 대상 종목 — 보유 종목 표에서 고른 종목으로 연다
@@ -380,18 +382,57 @@ export default function StockPage() {
     base: returnStart ? s.idx.get(returnStart)?.amt ?? null : null,
   }))
   const compareColorOf = (code: string) => compareSeries.find(s => s.code === code)?.color
-  // 차트용 — 비교 종목마다 amt_{코드} / ret_{코드} 키를 붙인다. 기준일 이전 수익률은 비운다
+  // 분배금 포함 총수익률 — 일간 등락률(e_rate)을 기준일부터 곱해 간다.
+  // 네이버 등락률은 분배락일에 분배금만큼 조정된 전일가 기준이라, 곱하면 분배금 재투자 수익률이 된다
+  // (KODEX 200 분기 분배도 같다 — t_etf_dividend 이력이 비어 있어도 계산된다)
+  const pctOf = (g: number) => Math.round((g - 1) * 10000) / 100
+  const trGrowth = { main: 1, ...Object.fromEntries(compareSeries.map(s => [s.code, 1])) } as Record<string, number>
+  // 상대강도 — (비교 종목 성장) ÷ (KODEX 200 성장) − 1. 내려가면 지수보다 뒤처지는 중
+  const relPct = (a: number | null, b: number | null) =>
+    a == null || b == null ? null : Math.round(((1 + a / 100) / (1 + b / 100) - 1) * 10000) / 100
+
+  // 차트용 — 비교 종목마다 amt_/ret_/tr_/rel_/reltr_{코드} 키를 붙인다. 기준일 이전 수익률은 비운다
   const compareChartData = chartData.map(r => {
     const inRange = returnStart != null && r.date >= returnStart
+    const isStart = r.date === returnStart
+    if (inRange && !isStart) trGrowth.main *= 1 + (r.e_rate ?? 0) / 100
+    const main_ret = inRange ? toReturn(r.amt, mainBase) : null
+    const main_tr  = inRange ? pctOf(trGrowth.main) : null
     const extra: Record<string, number | null> = {}
     for (const s of compareSeries) {
       const p = s.idx.get(r.date)
-      extra[`amt_${s.code}`] = p?.amt ?? null
-      extra[`ret_${s.code}`] = inRange ? toReturn(p?.amt, s.base) : null
+      if (inRange && !isStart && p) trGrowth[s.code] *= 1 + (p.e_rate ?? 0) / 100
+      const ret = inRange ? toReturn(p?.amt, s.base) : null
+      const tr  = inRange && p ? pctOf(trGrowth[s.code]) : null
+      extra[`amt_${s.code}`]   = p?.amt ?? null
+      extra[`ret_${s.code}`]   = ret
+      extra[`tr_${s.code}`]    = tr
+      extra[`rel_${s.code}`]   = relPct(ret, main_ret)
+      extra[`reltr_${s.code}`] = relPct(tr, main_tr)
     }
-    return Object.assign({ ...r, main_ret: inRange ? toReturn(r.amt, mainBase) : null }, extra)
+    return Object.assign({ ...r, main_ret, main_tr }, extra)
   })
-  const showReturn = comparing && chartMode === "return"
+  const showReturn   = comparing && chartMode === "return"
+  const showRelative = comparing && chartMode === "relative"
+  const pctMode      = showReturn || showRelative
+
+  // 일간 등락률 산점도 — 가로 KODEX 200, 세로 비교 종목. 기준일 이후, 둘 다 값이 있는 날만
+  const scatterSeries = compareSeries.map(s => {
+    const pts = chartData
+      .filter(r => returnStart != null && r.date > returnStart)
+      .map(r => ({ date: r.date, x: r.e_rate, y: s.idx.get(r.date)?.e_rate ?? null }))
+      .filter((p): p is { date: string; x: number; y: number } => p.x != null && p.y != null)
+    // 상승일·하락일 베타 (최소제곱 기울기) — 상승일 < 하락일 이면 "상승은 덜, 하락은 그대로"
+    const slope = (ps: { x: number; y: number }[]) => {
+      if (ps.length < 3) return null
+      const mx = ps.reduce((a, p) => a + p.x, 0) / ps.length
+      const my = ps.reduce((a, p) => a + p.y, 0) / ps.length
+      const sxx = ps.reduce((a, p) => a + (p.x - mx) ** 2, 0)
+      return sxx ? ps.reduce((a, p) => a + (p.x - mx) * (p.y - my), 0) / sxx : null
+    }
+    return { ...s, pts, betaUp: slope(pts.filter(p => p.x > 0)), betaDown: slope(pts.filter(p => p.x < 0)) }
+  })
+  const scatterMax = Math.ceil(Math.max(1, ...scatterSeries.flatMap(s => s.pts.flatMap(p => [Math.abs(p.x), Math.abs(p.y)]))))
 
   async function toggleCompare(code: string) {
     if (code === BASE_CHART_CODE) return
@@ -814,7 +855,7 @@ export default function StockPage() {
                   ))}
                   {comparing && (
                     <div className="ml-3 inline-flex rounded-lg border border-gray-300 overflow-hidden">
-                      {([["price", "주가"], ["return", "수익률"]] as const).map(([mode, label]) => (
+                      {([["price", "주가"], ["return", "수익률"], ["relative", "상대강도"]] as const).map(([mode, label]) => (
                         <button
                           key={mode}
                           onClick={() => setChartMode(mode)}
@@ -827,8 +868,24 @@ export default function StockPage() {
                       ))}
                     </div>
                   )}
-                  {showReturn && returnStart && (
-                    <span className="ml-2 text-xs text-gray-500">기준일 {returnStart} = 0%</span>
+                  {comparing && (
+                    <div className="ml-3 flex items-center gap-3 text-xs text-gray-700">
+                      {pctMode && (
+                        <label className="inline-flex items-center gap-1 cursor-pointer">
+                          <input type="checkbox" checked={withTR} onChange={(e) => setWithTR(e.target.checked)} />
+                          분배금 포함(점선)
+                        </label>
+                      )}
+                      <label className="inline-flex items-center gap-1 cursor-pointer">
+                        <input type="checkbox" checked={showScatter} onChange={(e) => setShowScatter(e.target.checked)} />
+                        일간 등락률 산점도
+                      </label>
+                    </div>
+                  )}
+                  {pctMode && returnStart && (
+                    <span className="ml-2 text-xs text-gray-500">
+                      기준일 {returnStart} = 0%{showRelative && " · 0% 선 = KODEX 200"}
+                    </span>
                   )}
                 </div>
 
@@ -854,12 +911,12 @@ export default function StockPage() {
                         <YAxis
                           yAxisId="left"
                           tick={{ fontSize: 10, fill: "#374151" }}
-                          tickFormatter={(v) => showReturn ? `${fmt(Number(v), 1)}%` : fmt(Number(v))}
+                          tickFormatter={(v) => pctMode ? `${fmt(Number(v), 1)}%` : fmt(Number(v))}
                           domain={["auto", "auto"]}
                           width={72}
                         />
                         {/* 주가 모드 비교 — 가격대가 달라 비교 종목은 오른쪽 축 */}
-                        {comparing && !showReturn && (
+                        {comparing && !pctMode && (
                           <YAxis
                             yAxisId="right"
                             orientation="right"
@@ -871,7 +928,7 @@ export default function StockPage() {
                         )}
                         <Tooltip
                           formatter={(v: unknown, name: unknown) => [
-                            v == null ? "-" : showReturn
+                            v == null ? "-" : pctMode
                               ? `${Number(v) > 0 ? "+" : ""}${fmt(Number(v), 1)}%`
                               : `${fmt(Number(v))} 원`,
                             String(name),
@@ -882,8 +939,8 @@ export default function StockPage() {
                           itemStyle={{ fontSize: 12, padding: "1px 0" }}
                         />
                         {comparing && <Legend wrapperStyle={{ fontSize: 11 }} />}
-                        {showReturn ? (
-                          <ReferenceLine yAxisId="left" y={0} stroke="#9ca3af" strokeDasharray="4 2" />
+                        {pctMode ? (
+                          <ReferenceLine yAxisId="left" y={0} stroke={showRelative ? "#2563eb" : "#9ca3af"} strokeDasharray="4 2" />
                         ) : chartAvg != null && (
                           <ReferenceLine
                             yAxisId="left"
@@ -893,29 +950,112 @@ export default function StockPage() {
                             label={{ value: `평균 ${fmt(chartAvg)}`, position: "insideTopRight", fontSize: 9, fill: "#9ca3af" }}
                           />
                         )}
-                        <Line
-                          yAxisId="left"
-                          type="monotone"
-                          dataKey={showReturn ? "main_ret" : "amt"}
-                          stroke="#2563eb"
-                          dot={false}
-                          strokeWidth={2}
-                          name={comparing ? stockNameOf(BASE_CHART_CODE) : "종가"}
-                        />
+                        {/* 상대강도 모드에서는 기준 종목이 0% 선 자체라 따로 그리지 않는다 */}
+                        {!showRelative && (
+                          <Line
+                            yAxisId="left"
+                            type="monotone"
+                            dataKey={showReturn ? "main_ret" : "amt"}
+                            stroke="#2563eb"
+                            dot={false}
+                            strokeWidth={2}
+                            name={comparing ? stockNameOf(BASE_CHART_CODE) : "종가"}
+                          />
+                        )}
+                        {showReturn && withTR && (
+                          <Line
+                            yAxisId="left"
+                            type="monotone"
+                            dataKey="main_tr"
+                            stroke="#2563eb"
+                            strokeDasharray="5 3"
+                            dot={false}
+                            strokeWidth={1.5}
+                            name={`${stockNameOf(BASE_CHART_CODE)} (분배금 포함)`}
+                          />
+                        )}
                         {compareSeries.map((s) => (
                           <Line
                             key={s.code}
-                            yAxisId={showReturn ? "left" : "right"}
+                            yAxisId={pctMode ? "left" : "right"}
                             type="monotone"
-                            dataKey={showReturn ? `ret_${s.code}` : `amt_${s.code}`}
+                            dataKey={showRelative ? `rel_${s.code}` : showReturn ? `ret_${s.code}` : `amt_${s.code}`}
                             stroke={s.color}
                             dot={false}
                             strokeWidth={2}
                             name={s.name}
                           />
                         ))}
+                        {pctMode && withTR && compareSeries.map((s) => (
+                          <Line
+                            key={`tr_${s.code}`}
+                            yAxisId="left"
+                            type="monotone"
+                            dataKey={showRelative ? `reltr_${s.code}` : `tr_${s.code}`}
+                            stroke={s.color}
+                            strokeDasharray="5 3"
+                            dot={false}
+                            strokeWidth={1.5}
+                            name={`${s.name} (분배금 포함)`}
+                          />
+                        ))}
                       </LineChart>
                     </ResponsiveContainer>
+                    {pctMode && withTR && (
+                      <p className="text-[11px] text-gray-400 -mt-1 mb-2">
+                        점선 = 분배금을 분배락일에 재투자했다고 본 총수익률 (네이버 일간 등락률을 기준일부터 곱한 값, 세금 미반영)
+                      </p>
+                    )}
+
+                    {/* 일간 등락률 산점도 — 오른쪽 위(상승일)가 y=x 아래로 눌리면 상승을 덜 따라간다 */}
+                    {comparing && showScatter && (
+                      <div className="mb-3">
+                        <div className="flex items-center gap-4 flex-wrap text-xs text-gray-600 mb-1">
+                          <span className="font-semibold text-gray-700">일간 등락률 (가로 KODEX 200 · 세로 비교 종목, 점선 y=x)</span>
+                          {scatterSeries.map(s => (
+                            <span key={s.code} style={{ color: s.color }}>
+                              {s.abbr} 베타 상승일 {s.betaUp == null ? "-" : fmt(s.betaUp, 2)} · 하락일 {s.betaDown == null ? "-" : fmt(s.betaDown, 2)}
+                            </span>
+                          ))}
+                        </div>
+                        <ResponsiveContainer width="100%" height={280}>
+                          <ScatterChart margin={{ top: 5, right: 14, left: 0, bottom: 5 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                            <XAxis
+                              type="number" dataKey="x" name="KODEX 200"
+                              domain={[-scatterMax, scatterMax]}
+                              tick={{ fontSize: 10, fill: "#374151" }}
+                              tickFormatter={(v) => `${fmt(Number(v), 0)}%`}
+                            />
+                            <YAxis
+                              type="number" dataKey="y" name="비교 종목"
+                              domain={[-scatterMax, scatterMax]}
+                              tick={{ fontSize: 10, fill: "#374151" }}
+                              tickFormatter={(v) => `${fmt(Number(v), 0)}%`}
+                              width={72}
+                            />
+                            <ReferenceLine
+                              segment={[{ x: -scatterMax, y: -scatterMax }, { x: scatterMax, y: scatterMax }]}
+                              stroke="#9ca3af" strokeDasharray="4 2"
+                            />
+                            <ReferenceLine x={0} stroke="#e5e7eb" />
+                            <ReferenceLine y={0} stroke="#e5e7eb" />
+                            <Tooltip
+                              cursor={{ strokeDasharray: "3 3" }}
+                              formatter={(v: unknown, name: unknown) => [`${Number(v) > 0 ? "+" : ""}${fmt(Number(v), 2)}%`, String(name)]}
+                              labelFormatter={() => ""}
+                              contentStyle={{ fontSize: 12, padding: "5px 10px", border: "1px solid #e5e7eb", borderRadius: 6 }}
+                              labelStyle={{ fontSize: 11, fontWeight: 600, color: "#374151", marginBottom: 2 }}
+                              itemStyle={{ fontSize: 12, padding: "1px 0" }}
+                            />
+                            <Legend wrapperStyle={{ fontSize: 11 }} />
+                            {scatterSeries.map(s => (
+                              <Scatter key={s.code} name={s.name} data={s.pts} fill={s.color} fillOpacity={0.6} shape="circle" />
+                            ))}
+                          </ScatterChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
 
                     {/* 일자별 주가 테이블 */}
                     <div className="border border-gray-100 rounded-lg overflow-hidden">

@@ -418,7 +418,9 @@ ON CONFLICT DO NOTHING;
 | `dailyPrices` | `DailyPrice[]` | 기준 종목 일별 주가. 기준 종목은 상태가 아닌 상수 `BASE_CHART_CODE` (`069500`, KODEX 200 — `page.tsx`) 로 고정 |
 | `compareCodes` | `string[]` | 주가 비교 대상 종목코드 (추가한 순서). 순서대로 `COMPARE_COLORS` 색을 받는다. 기준 종목은 들어가지 않는다 |
 | `comparePrices` | `Record<string, DailyPrice[]>` | 비교 종목별 일별 주가 (`getDailyPrices` 재사용). 차트에는 기준 종목 날짜 기준으로 `amt_{코드}` / `ret_{코드}` 키로 붙인다 |
-| `chartMode` | `"price" \| "return"` | 비교 차트 표시 방식. `price` = 실제 주가(비교 종목 오른쪽 Y축), `return` = 공통 기준일(`returnStart`, 모든 종목에 주가가 있는 첫날) 대비 수익률(%), 기준일 이전은 `null`. 기본값 `return` |
+| `chartMode` | `"price" \| "return" \| "relative"` | 비교 차트 표시 방식. `price` = 실제 주가(비교 종목 오른쪽 Y축), `return` = 공통 기준일(`returnStart`, 모든 종목에 주가가 있는 첫날) 대비 수익률(%), 기준일 이전은 `null`, `relative` = `(1+ret_비교)/(1+ret_KODEX200) − 1`. 기본값 `return` |
+| `withTR` | `boolean` | 분배금 포함 총수익률 점선. `main_tr` / `tr_{코드}` = 기준일 다음 날부터 `∏(1 + e_rate/100) − 1`, `reltr_{코드}` = 총수익률 기준 상대강도 |
+| `showScatter` | `boolean` | 일간 등락률 산점도 (`scatterSeries`: 기준일 이후 두 종목 모두 `e_rate` 있는 날, 상승일·하락일 각각 최소제곱 기울기 `betaUp` / `betaDown`) |
 | `chartDays` | `number` | 차트 기간 필터 (30/90/180/365/9999) |
 | `transactions` | `StockTransaction[]` | 전체 거래 내역 |
 | `activeTab` | `"portfolio" \| "history"` | 현재 탭 |
