@@ -96,7 +96,7 @@ export default function StockPage() {
   // 주가 비교 — 기준 종목(KODEX 200) 차트에 겹쳐 그릴 종목들 (추가한 순서 유지)
   const [compareCodes, setCompareCodes]   = useState<string[]>([])
   const [comparePrices, setComparePrices] = useState<Record<string, DailyPrice[]>>({})
-  const [chartMode, setChartMode]         = useState<"price" | "return">("price")
+  const [chartMode, setChartMode]         = useState<"price" | "return">("return")   // 비교 시 기본은 수익률 — 이중축 주가는 선 간격이 의미 없다
   const [fetchingNaver, setFetchingNaver] = useState(false)
   const [showDivModal, setShowDivModal]   = useState(false)
   // 분배금 팝업 대상 종목 — 보유 종목 표에서 고른 종목으로 연다
@@ -364,28 +364,32 @@ export default function StockPage() {
   const comparing = compareCodes.length > 0
   const toReturn  = (v: number | null | undefined, base: number | null) =>
     v != null && base ? Math.round((v / base - 1) * 10000) / 100 : null
-  const mainBase  = chartData[0]?.amt ?? null
-  const compareSeries = compareCodes.map((code, i) => {
-    const idx = new Map((comparePrices[code] ?? []).map(p => [p.s_date, p]))
-    return {
-      code,
-      name:  stockNameOf(code),
-      abbr:  STOCK_ABBR[code] ?? stockNameOf(code),
-      color: COMPARE_COLORS[i % COMPARE_COLORS.length],
-      idx,
-      base:  chartData.map(r => idx.get(r.date)?.amt).find(v => v != null) ?? null,
-    }
-  })
+  const compareIdx = compareCodes.map((code, i) => ({
+    code,
+    name:  stockNameOf(code),
+    abbr:  STOCK_ABBR[code] ?? stockNameOf(code),
+    color: COMPARE_COLORS[i % COMPARE_COLORS.length],
+    idx:   new Map((comparePrices[code] ?? []).map(p => [p.s_date, p])),
+  }))
+  // 수익률 기준일 — 기준 종목과 모든 비교 종목에 주가가 있는 첫날.
+  // 종목마다 첫 값을 0% 로 잡으면 '전체' 기간에서 출발점이 2002년·2024년·2025년으로 갈려 비교가 안 된다
+  const returnStart = chartData.find(r => compareIdx.every(s => s.idx.get(r.date)?.amt != null))?.date ?? null
+  const mainBase = returnStart ? chartData.find(r => r.date === returnStart)?.amt ?? null : null
+  const compareSeries = compareIdx.map(s => ({
+    ...s,
+    base: returnStart ? s.idx.get(returnStart)?.amt ?? null : null,
+  }))
   const compareColorOf = (code: string) => compareSeries.find(s => s.code === code)?.color
-  // 차트용 — 비교 종목마다 amt_{코드} / ret_{코드} 키를 붙인다
+  // 차트용 — 비교 종목마다 amt_{코드} / ret_{코드} 키를 붙인다. 기준일 이전 수익률은 비운다
   const compareChartData = chartData.map(r => {
+    const inRange = returnStart != null && r.date >= returnStart
     const extra: Record<string, number | null> = {}
     for (const s of compareSeries) {
       const p = s.idx.get(r.date)
       extra[`amt_${s.code}`] = p?.amt ?? null
-      extra[`ret_${s.code}`] = toReturn(p?.amt, s.base)
+      extra[`ret_${s.code}`] = inRange ? toReturn(p?.amt, s.base) : null
     }
-    return Object.assign({ ...r, main_ret: toReturn(r.amt, mainBase) }, extra)
+    return Object.assign({ ...r, main_ret: inRange ? toReturn(r.amt, mainBase) : null }, extra)
   })
   const showReturn = comparing && chartMode === "return"
 
@@ -395,7 +399,7 @@ export default function StockPage() {
       const next = compareCodes.filter(c => c !== code)
       setCompareCodes(next)
       setComparePrices(prev => { const rest = { ...prev }; delete rest[code]; return rest })
-      if (next.length === 0) setChartMode("price")
+      if (next.length === 0) setChartMode("return")
       return
     }
     setCompareCodes(prev => [...prev, code])
@@ -822,6 +826,9 @@ export default function StockPage() {
                         </button>
                       ))}
                     </div>
+                  )}
+                  {showReturn && returnStart && (
+                    <span className="ml-2 text-xs text-gray-500">기준일 {returnStart} = 0%</span>
                   )}
                 </div>
 
