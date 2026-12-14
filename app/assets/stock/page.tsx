@@ -98,6 +98,7 @@ export default function StockPage() {
   const [comparePrices, setComparePrices] = useState<Record<string, DailyPrice[]>>({})
   const [chartMode, setChartMode]         = useState<"price" | "return" | "relative">("return")   // 비교 시 기본은 수익률 — 이중축 주가는 선 간격이 의미 없다
   const [withTR, setWithTR]               = useState(false)   // 분배금 포함 총수익률 점선 (수익률·상대강도 모드)
+  const [compareDivs, setCompareDivs]     = useState<Record<string, EtfDividendRow[]>>({})   // 비교·기준 종목 분배금 등록 이력
   const [showScatter, setShowScatter]     = useState(false)   // 일간 등락률 산점도
   const [fetchingNaver, setFetchingNaver] = useState(false)
   const [showDivModal, setShowDivModal]   = useState(false)
@@ -194,6 +195,8 @@ export default function StockPage() {
     ])
     setDivHistory(data)
     setMonthlyAcctDiv(acctDiv)
+    // 차트 분배금 포함 점선도 같은 이력을 쓰므로, 이미 읽어 둔 종목이면 함께 갱신
+    setCompareDivs(prev => code in prev ? { ...prev, [code]: data } : prev)
   }
 
   function closeDividendForm() {
@@ -382,27 +385,29 @@ export default function StockPage() {
     base: returnStart ? s.idx.get(returnStart)?.amt ?? null : null,
   }))
   const compareColorOf = (code: string) => compareSeries.find(s => s.code === code)?.color
-  // 분배금 포함 총수익률 — ETF 만 계산한다.
-  // 날마다 종가 변화율을 곱하되, 네이버 등락률(e_rate)이 종가 변화율보다 높은 날(= 분배락일, 전일가가 분배금만큼
-  // 조정됨)에만 그 차이를 더한다. KODEX 200 분기 분배도 이렇게 잡혀 t_etf_dividend 가 비어 있어도 된다.
-  // 개별 주식은 넥스트레이드(NXT) 거래 탓에 네이버 전일대비가 KRX 전일 종가 기준이 아니라
-  // e_rate 가 종가와 날마다 어긋난다 → 곱하면 크게 틀어지므로(삼성전자 1년 +71% → +81%) 점선을 그리지 않는다
-  const isEtf = (code: string) =>
-    code === BASE_CHART_CODE || Number(holdings.find(h => h.stock_code === code)?.stock_type) === 2
-  const DIV_EPS = 1.0005   // e_rate 소수 2자리 반올림 오차(±0.005%p)를 분배로 오인하지 않게
-  const trStep = (g: number, prev: number | null, cur: number, rate: number | null) => {
-    if (!prev) return g
-    let ratio = cur / prev
-    if (rate != null) {
-      const adj = (1 + rate / 100) / ratio
-      if (adj > DIV_EPS) ratio *= adj
+  // 분배금 포함 총수익률 — 분배금 팝업에 등록한 이력(t_etf_dividend)만 쓴다. 매월 재투자 기준:
+  // 기준일 종가에 1주를 샀다고 보고, 지급기준일이 기준일 이후인 분배금을 지급일(그날 이후 첫 거래일) 종가로
+  // 같은 종목을 더 산다. 총수익률 = 보유 주수 × 종가 ÷ 기준일 종가 − 1.
+  // 이력이 없는 분배는 반영되지 않는다 (KODEX 200 은 등록된 달만 들어간다).
+  // 네이버 등락률(e_rate)은 쓰지 않는다 — NXT 거래 개별 주식은 전일대비가 KRX 종가 기준이 아니라 누적하면 틀어진다
+  const divsInRange = (code: string) =>
+    returnStart == null ? [] : (compareDivs[code] ?? [])
+      .filter(d => d.ref_date > returnStart && d.dist_amt > 0)
+      .map(d => ({ ref_date: d.ref_date, pay_date: d.pay_date || d.ref_date, amt: d.dist_amt }))
+      .sort((a, b) => a.pay_date.localeCompare(b.pay_date))
+  const makeShares = (code: string) => {
+    const divs = divsInRange(code)
+    let shares = 1, i = 0
+    return (date: string, close: number) => {
+      while (i < divs.length && divs[i].pay_date <= date) { shares *= 1 + divs[i].amt / close; i++ }
+      return shares
     }
-    return g * ratio
   }
-  const pctOf = (g: number) => Math.round((g - 1) * 10000) / 100
-  const trGrowth = { main: 1, ...Object.fromEntries(compareSeries.map(s => [s.code, 1])) } as Record<string, number>
-  const trPrev   = { main: null, ...Object.fromEntries(compareSeries.map(s => [s.code, null])) } as Record<string, number | null>
-  const trEtf    = Object.fromEntries(compareSeries.map(s => [s.code, isEtf(s.code)])) as Record<string, boolean>
+  const hasDiv = (code: string) => divsInRange(code).length > 0
+  const mainShares = makeShares(BASE_CHART_CODE)
+  const seriesShares = Object.fromEntries(compareSeries.map(s => [s.code, makeShares(s.code)]))
+  const trOn = Object.fromEntries(compareSeries.map(s => [s.code, hasDiv(s.code)])) as Record<string, boolean>
+  const mainTrOn = hasDiv(BASE_CHART_CODE)
   // 상대강도 — (비교 종목 성장) ÷ (KODEX 200 성장) − 1. 내려가면 지수보다 뒤처지는 중
   const relPct = (a: number | null, b: number | null) =>
     a == null || b == null ? null : Math.round(((1 + a / 100) / (1 + b / 100) - 1) * 10000) / 100
@@ -410,15 +415,13 @@ export default function StockPage() {
   // 차트용 — 비교 종목마다 amt_/ret_/tr_/rel_/reltr_{코드} 키를 붙인다. 기준일 이전 수익률은 비운다
   const compareChartData = chartData.map(r => {
     const inRange = returnStart != null && r.date >= returnStart
-    if (inRange) { trGrowth.main = trStep(trGrowth.main, trPrev.main, r.amt, r.e_rate); trPrev.main = r.amt }
     const main_ret = inRange ? toReturn(r.amt, mainBase) : null
-    const main_tr  = inRange ? pctOf(trGrowth.main) : null
+    const main_tr  = inRange && mainBase ? toReturn(mainShares(r.date, r.amt) * r.amt, mainBase) : null
     const extra: Record<string, number | null> = {}
     for (const s of compareSeries) {
       const p = s.idx.get(r.date)
-      if (inRange && p) { trGrowth[s.code] = trStep(trGrowth[s.code], trPrev[s.code], p.amt, p.e_rate); trPrev[s.code] = p.amt }
       const ret = inRange ? toReturn(p?.amt, s.base) : null
-      const tr  = inRange && p && trEtf[s.code] ? pctOf(trGrowth[s.code]) : null
+      const tr  = inRange && p && trOn[s.code] ? toReturn(seriesShares[s.code](r.date, p.amt) * p.amt, s.base) : null
       extra[`amt_${s.code}`]   = p?.amt ?? null
       extra[`ret_${s.code}`]   = ret
       extra[`tr_${s.code}`]    = tr
@@ -432,25 +435,31 @@ export default function StockPage() {
   const pctMode      = showReturn || showRelative
 
   // 일간 등락률 산점도 — 가로 KODEX 200, 세로 비교 종목. 기준일 이후, 둘 다 값이 있는 날만
-  // 하루 수익률(%) = 종가 변화율, ETF 는 분배락일 조정분 포함 (trStep 과 같은 기준).
-  // 개별 주식의 e_rate 는 NXT 탓에 KRX 종가와 어긋나 그대로 쓰지 않는다
-  const dailyRet = (prev: number | null, cur: number, rate: number | null, etf: boolean) =>
-    prev ? Math.round((trStep(1, prev, cur, etf ? rate : null) - 1) * 10000) / 100 : null
-  const mainDaily = new Map<string, number | null>()
-  {
-    let prev: number | null = null
-    for (const r of chartData) { mainDaily.set(r.date, dailyRet(prev, r.amt, r.e_rate, true)); prev = r.amt }
+  // 하루 수익률(%) = (종가 + 그날 분배락된 분배금) ÷ 전일 종가 − 1. 분배락일 = 지급기준일 직전 거래일.
+  // 분배금은 등록 이력만 쓴다 (e_rate 는 NXT 종목에서 KRX 종가와 어긋나 쓰지 않는다)
+  const dailyRets = (code: string, rows: { date: string; amt: number }[]) => {
+    const exAmt = new Map<string, number>()
+    for (const d of compareDivs[code] ?? []) {
+      const ex = rows.filter(x => x.date < d.ref_date).at(-1)?.date
+      // 직전 거래일이 열흘 넘게 떨어져 있으면 아직 오지 않은 분배(미래 기준일)거나 구간 밖이다
+      const gapDays = ex ? (Date.parse(d.ref_date) - Date.parse(ex)) / 86_400_000 : Infinity
+      if (ex && gapDays <= 10) exAmt.set(ex, (exAmt.get(ex) ?? 0) + d.dist_amt)
+    }
+    const out = new Map<string, number>()
+    for (let i = 1; i < rows.length; i++) {
+      const prev = rows[i - 1].amt
+      if (prev) out.set(rows[i].date, Math.round(((rows[i].amt + (exAmt.get(rows[i].date) ?? 0)) / prev - 1) * 10000) / 100)
+    }
+    return out
   }
+  const mainDaily = dailyRets(BASE_CHART_CODE, chartData.map(r => ({ date: r.date, amt: r.amt })))
   const scatterSeries = compareSeries.map(s => {
-    let prev: number | null = null
+    const rows = chartData.flatMap(r => { const p = s.idx.get(r.date); return p ? [{ date: r.date, amt: p.amt }] : [] })
+    const ys = dailyRets(s.code, rows)
     const pts: { date: string; x: number; y: number }[] = []
-    for (const r of chartData) {
-      const p = s.idx.get(r.date)
-      if (!p) continue
-      const y = dailyRet(prev, p.amt, p.e_rate, trEtf[s.code])
-      const x = mainDaily.get(r.date) ?? null
-      prev = p.amt
-      if (returnStart != null && r.date > returnStart && x != null && y != null) pts.push({ date: r.date, x, y })
+    for (const { date } of rows) {
+      const x = mainDaily.get(date), y = ys.get(date)
+      if (returnStart != null && date > returnStart && x != null && y != null) pts.push({ date, x, y })
     }
     // 상승일·하락일 베타 (최소제곱 기울기) — 상승일 < 하락일 이면 "상승은 덜, 하락은 그대로"
     const slope = (ps: { x: number; y: number }[]) => {
@@ -474,8 +483,15 @@ export default function StockPage() {
       return
     }
     setCompareCodes(prev => [...prev, code])
-    const prices = await getDailyPrices(code)
+    // 분배금 포함 점선용 등록 이력 — 기준 종목(KODEX 200)은 처음 비교할 때 한 번 읽는다
+    const needBase = !(BASE_CHART_CODE in compareDivs)
+    const [prices, divs, baseDivs] = await Promise.all([
+      getDailyPrices(code),
+      getEtfDividendHistory(code),
+      needBase ? getEtfDividendHistory(BASE_CHART_CODE) : Promise.resolve(null),
+    ])
     setComparePrices(prev => ({ ...prev, [code]: prices }))
+    setCompareDivs(prev => ({ ...prev, [code]: divs, ...(baseDivs ? { [BASE_CHART_CODE]: baseDivs } : {}) }))
   }
 
   // 분배금 팝업 — 보유 종목 행의 `분배금` 버튼으로 연다
@@ -992,7 +1008,7 @@ export default function StockPage() {
                             name={comparing ? stockNameOf(BASE_CHART_CODE) : "종가"}
                           />
                         )}
-                        {showReturn && withTR && (
+                        {showReturn && withTR && mainTrOn && (
                           <Line
                             yAxisId="left"
                             type="monotone"
@@ -1016,7 +1032,7 @@ export default function StockPage() {
                             name={s.name}
                           />
                         ))}
-                        {pctMode && withTR && compareSeries.filter(s => trEtf[s.code]).map((s) => (
+                        {pctMode && withTR && compareSeries.filter(s => trOn[s.code]).map((s) => (
                           <Line
                             key={`tr_${s.code}`}
                             yAxisId="left"
@@ -1033,8 +1049,8 @@ export default function StockPage() {
                     </ResponsiveContainer>
                     {pctMode && withTR && (
                       <p className="text-[11px] text-gray-400 -mt-1 mb-2">
-                        점선 = ETF 분배금을 분배락일에 재투자했다고 본 총수익률 (종가 변화 + 분배락일 조정분, 세금 미반영).
-                        개별 주식은 배당 데이터가 없어 점선을 그리지 않습니다
+                        점선 = 분배금 팝업에 등록한 분배금을 매월 지급일 종가로 재투자했다고 본 총수익률 (세금 미반영).
+                        등록 이력이 없는 종목은 점선을 그리지 않고, 등록되지 않은 달의 분배금은 빠집니다
                       </p>
                     )}
 
