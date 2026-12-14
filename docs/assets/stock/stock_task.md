@@ -280,12 +280,18 @@ const e_rate    = prevClose > 0 ? Math.round(e_amt / prevClose * 10000) / 100 : 
 ### 수집 흐름 (`fetchAndSaveNaverPrices`)
 
 1. 오늘 날짜(`todayStr`) `t_stock_amt` 레코드 삭제 (당일 재수집)
-2. `MAX(e_date)` 조회 → `maxDateStr`
-3. `maxPage` = `maxDateStr` 있으면 `2`(120영업일), 없으면 `5`(300영업일)
-4. 3페이지씩 병렬 요청(배치) → `maxDateStr` 도달 시 수집 중단
+2. `MAX(e_date) - 90` 조회 → `refreshFrom` (최신 저장일보다 약 60영업일 앞)
+3. `maxPage` = `refreshFrom` 있으면 `2`(120영업일), 없으면 `5`(300영업일)
+4. 3페이지씩 병렬 요청(배치) → `refreshFrom` 이전 날짜가 나오면 수집 중단
 5. 중복 날짜 제거 (Set 기반)
-6. `t_stock_amt` UPSERT (`ON CONFLICT (e_date, stock_code) DO UPDATE`)
+6. `t_stock_amt` 일괄 UPSERT (`UNNEST` 배열 1회, `ON CONFLICT (e_date, stock_code) DO UPDATE`)
 7. INSERT 컬럼: `(e_date, stock_code, e_amt, c_amt, e_rate, e_trade, finish_yn)` (stock_type 제외)
+8. 반환값 = 받아서 덮어쓴 행 수 (새 행만이 아니라 재수집 구간 전체)
+
+**최근 60영업일을 매번 다시 덮어쓰는 이유** — 장중에 화면을 열면 그날 행이 미완성 종가·거래량으로 저장된다.
+예전에는 "오늘 행만 지우고 최신 저장일 다음부터" 받아서, 그날 안에 다시 수집되지 않으면 장중 값이 영구히 남았다
+(2026-06~12 기본 종목에서 914행 발견 → 2026-12-15 네이버 종가로 일괄 보정).
+`/api/cron/stock-sync` 도 같은 방식이다.
 
 `scripts/sync-stock-prices.mjs` 는 `--resync-days N` 구간을 덮도록
 `maxPage = Math.max(2, Math.ceil(resyncDays / 60))` 로 넓힌다.

@@ -472,15 +472,16 @@ export async function fetchAndSaveNaverPrices(stockCode: string): Promise<number
     [stockCode, todayStr]
   )
 
-  // 삭제 후 최종 저장 일자 조회
+  // 최신 저장일에서 멈추지 않고 그보다 90일(약 60영업일) 앞까지 다시 받아 덮어쓴다.
+  // 장중에 저장된 행(종가·거래량이 미완성)이 다음 날 수집에서 확정값으로 고쳐지게 하려는 것
   const { rows: maxRows } = await db.query(
-    `SELECT TO_CHAR(MAX(e_date), 'YYYY-MM-DD') AS max_date FROM t_stock_amt WHERE stock_code = $1`,
+    `SELECT TO_CHAR(MAX(e_date) - 90, 'YYYY-MM-DD') AS refresh_from FROM t_stock_amt WHERE stock_code = $1`,
     [stockCode]
   )
-  const maxDateStr: string | null = maxRows[0]?.max_date ?? null
+  const refreshFrom: string | null = maxRows[0]?.refresh_from ?? null
 
-  // 1페이지 60영업일 — 증분이면 2페이지(120일), 최초 수집이면 5페이지(300일)
-  const maxPage = maxDateStr ? 2 : 5
+  // 1페이지 60영업일 — 기존 데이터가 있으면 2페이지(120일), 최초 수집이면 5페이지(300일)
+  const maxPage = refreshFrom ? 2 : 5
   const allPrices: SiseRow[] = []
   let done = false
 
@@ -490,33 +491,33 @@ export async function fetchAndSaveNaverPrices(stockCode: string): Promise<number
     if (batchPrices.length === 0) break
 
     for (const p of batchPrices) {
-      if (maxDateStr && p.date <= maxDateStr) { done = true; break }
+      if (refreshFrom && p.date < refreshFrom) { done = true; break }
       allPrices.push(p)
     }
   }
 
-  if (allPrices.length === 0) {
-    if (!maxDateStr) throw new Error("네이버 금융에서 주가를 가져올 수 없습니다. 종목코드를 확인하세요.")
-    // 오늘 sise_day 데이터가 없더라도 실시간 API로 당일 저장 시도
+  if (allPrices.length === 0 && !refreshFrom) {
+    throw new Error("네이버 금융에서 주가를 가져올 수 없습니다. 종목코드를 확인하세요.")
   }
 
   const seen   = new Set<string>()
   const unique = allPrices.filter(p => { if (seen.has(p.date)) return false; seen.add(p.date); return true })
 
-  let saved = 0
-  for (const p of unique) {
+  // 한 번에 UPSERT — 행마다 쿼리하면 종목당 60번씩 왕복한다
+  if (unique.length > 0) {
     await db.query(
       `INSERT INTO t_stock_amt (e_date, stock_code, e_amt, c_amt, e_rate, e_trade, finish_yn)
-       VALUES ($1::date, $2, $3, $4, $5, $6, 'Y')
+       SELECT d, $1, a, c, r, t, 'Y'
+       FROM UNNEST($2::date[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[]) AS u(d, a, c, r, t)
        ON CONFLICT (e_date, stock_code) DO UPDATE
          SET e_amt = EXCLUDED.e_amt, c_amt = EXCLUDED.c_amt, e_rate = EXCLUDED.e_rate,
              e_trade = EXCLUDED.e_trade, updated_at = NOW()`,
-      [p.date, stockCode, p.close, p.e_amt, p.e_rate, p.e_trade]
+      [stockCode, unique.map(p => p.date), unique.map(p => p.close), unique.map(p => p.e_amt),
+       unique.map(p => p.e_rate), unique.map(p => p.e_trade)]
     )
-    saved++
   }
 
-  return saved
+  return unique.length
 }
 
 // t_stock_list default_yn='Y' 기준 수집 대상 목록
