@@ -326,7 +326,9 @@ export default function StockPage() {
     try {
       if (editTxId != null) await updateTransaction({ id: editTxId, ...payload })
       else                  await addTransaction(payload)
-      resetForm()
+      // 수정은 빈 폼으로 되돌리고, 추가는 일자·자금 구분·계좌·종목·수량을 유지한 채 단가만 비워 연속 입력을 돕는다
+      if (editTxId != null) resetForm()
+      else                  setForm((f) => ({ ...f, s_amt: "" }))
       await loadHoldings()
       loadTransactions()
       setAccountInfo([])  // 계좌 내역 캐시 초기화 (다음 탭 진입 시 재조회)
