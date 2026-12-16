@@ -1,6 +1,5 @@
 import { spawn } from "child_process"
 import path from "path"
-import { getPensionPool } from "@/lib/pension-db"
 
 export type CollectStatus = {
   running: boolean
@@ -50,28 +49,11 @@ export function startCollection(): { started: boolean; reason?: string } {
     state.output += data.toString()
     if (state.output.length > 50000) state.output = state.output.slice(-50000)
   })
-  proc.on("close", async (code: number | null) => {
+  proc.on("close", (code: number | null) => {
     state.running = false
     state.finishedAt = new Date().toISOString()
     state.success = code === 0
     console.log(`[ETF Collector] 완료 (exit=${code})`)
-
-    if (code === 0) {
-      try {
-        const pool = getPensionPool()
-        const { rowCount } = await pool.query(`
-          UPDATE etf_holdings a
-          SET    name = (SELECT stock_short_name FROM t_stock_list b WHERE b.stock_code = a.ticker)
-          WHERE  a.market_currency = 'KRW'
-          AND    EXISTS (SELECT 'X' FROM t_stock_list b WHERE b.stock_code = a.ticker)
-        `)
-        console.log(`[ETF Collector] 한국 종목 이름 한글 변환 완료 (${rowCount}건)`)
-        state.output += `\n[한글 변환] ${rowCount}건 업데이트 완료`
-      } catch (err) {
-        console.error("[ETF Collector] 한글 변환 실패:", err)
-        state.output += `\n[한글 변환 실패] ${err}`
-      }
-    }
   })
   proc.on("error", (err) => {
     state.running = false

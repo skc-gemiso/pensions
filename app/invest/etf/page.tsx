@@ -81,6 +81,7 @@ export default function EtfCollectPage() {
           <li>• <span className="font-medium">자동 수집</span>: 매일 오전 09:00 자동 실행</li>
           <li>• <span className="font-medium">수동 수집</span>: 아래 버튼으로 즉시 실행 (약 2~5분 소요)</li>
           <li>• <span className="font-medium">저장 조건</span>: holding_date가 DB에 없는 신규 날짜인 경우만 저장</li>
+          <li>• <span className="font-medium">보관 규칙</span>: 1개월 이내 매일 · 1~3개월 월 2회 · 이후 월 1회 (2026-01-02는 계속 보관)</li>
           <li>• <span className="font-medium">대상 ETF</span>: IEMG · EEM · EWY (BlackRock iShares)</li>
         </ul>
       </div>

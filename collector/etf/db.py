@@ -43,6 +43,51 @@ ON CONFLICT (etf_ticker, holding_date, ticker) DO UPDATE SET
     market_currency = EXCLUDED.market_currency
 """
 
+# 보관 규칙과 무관하게 항상 남기는 날짜 — 최초 수집일(1년·전체 분석의 기준점)
+KEEP_DATES = ["2026-01-02"]
+
+# 보관 규칙: 1개월 이내 전부 / 1~3개월 보름마다 1일 / 3개월 이전 월 1일
+# - 구간별 마지막 수집일을 남기되, 일부 ETF 만 수집된 날보다 전부 있는 날을 우선한다
+#   (전체 ETF 합산 차트가 튀지 않도록 날짜 단위로 남기거나 지운다)
+# - 보름 단위(1~15일, 16일~말일)라 월말 보관일이 1~3개월 구간에서 먼저 지워지지 않는다
+_EXPIRED_DATES_SQL = """
+WITH dates AS (
+    SELECT holding_date, COUNT(DISTINCT etf_ticker) AS etf_count
+    FROM etf_holdings
+    GROUP BY holding_date
+),
+ranked AS (
+    SELECT holding_date,
+           ROW_NUMBER() OVER (
+               PARTITION BY DATE_TRUNC('month', holding_date)
+               ORDER BY etf_count DESC, holding_date DESC
+           ) AS month_rank,
+           ROW_NUMBER() OVER (
+               PARTITION BY DATE_TRUNC('month', holding_date), EXTRACT(DAY FROM holding_date) > 15
+               ORDER BY etf_count DESC, holding_date DESC
+           ) AS half_rank
+    FROM dates
+)
+SELECT holding_date
+FROM ranked
+WHERE holding_date < CURRENT_DATE - INTERVAL '1 month'
+  AND month_rank > 1
+  AND (half_rank > 1 OR holding_date < CURRENT_DATE - INTERVAL '3 months')
+  AND holding_date <> ALL(%s::date[])
+ORDER BY holding_date
+"""
+
+# 바뀌는 행만 갱신한다 — 매일 전체를 다시 쓰면 죽은 행이 쌓여 용량이 늘어난다
+_KOREAN_NAME_SQL = """
+UPDATE etf_holdings h
+SET    name = s.stock_short_name
+FROM   t_stock_list s
+WHERE  s.stock_code = h.ticker
+  AND  h.market_currency = 'KRW'
+  AND  s.stock_short_name <> ''
+  AND  h.name IS DISTINCT FROM s.stock_short_name
+"""
+
 
 def get_connection():
     return psycopg2.connect(**_DSN)
@@ -66,6 +111,33 @@ def upsert_holdings(records: list) -> int:
             psycopg2.extras.execute_batch(cur, _UPSERT_SQL, records, page_size=500)
         conn.commit()
     return len(records)
+
+
+def apply_korean_names() -> int:
+    """한국 종목의 종목명을 티커 기준으로 t_stock_list 의 한글명으로 바꾼다."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(_KOREAN_NAME_SQL)
+            updated = cur.rowcount
+        conn.commit()
+    return updated
+
+
+def prune_holdings(dry_run: bool = False) -> tuple[list, int]:
+    """보관 규칙에서 벗어난 날짜를 삭제한다. (대상 날짜 목록, 행 수) 반환. dry_run 이면 건수만 센다."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(_EXPIRED_DATES_SQL, (KEEP_DATES,))
+            dates = [row[0] for row in cur.fetchall()]
+            if not dates:
+                return [], 0
+            if dry_run:
+                cur.execute("SELECT COUNT(*) FROM etf_holdings WHERE holding_date = ANY(%s)", (dates,))
+                return dates, cur.fetchone()[0]
+            cur.execute("DELETE FROM etf_holdings WHERE holding_date = ANY(%s)", (dates,))
+            deleted = cur.rowcount
+        conn.commit()
+    return dates, deleted
 
 
 def log_fetch(etf_ticker: str, holding_date, status: str, row_count: int = None, error_msg: str = None):

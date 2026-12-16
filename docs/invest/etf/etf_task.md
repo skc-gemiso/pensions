@@ -31,8 +31,8 @@ collector/etf/                      Python 수집기 (별도)
 
 | 테이블 | 설명 |
 |--------|------|
-| `etf_holdings` | ETF 보유 종목 데이터 (UNIQUE: etf_ticker + holding_date + ticker) |
-| `etf_fetch_log` | 수집 이력 로그 (status: success / skipped / error) |
+| `etf_holdings` | ETF 보유 종목 데이터 (UNIQUE: etf_ticker + holding_date + ticker). 1개월 이내 매일 / 1~3개월 월 2회 / 이후 월 1회만 보관 — [보관 규칙](etf_collector_task.md) |
+| `etf_fetch_log` | 수집 이력 로그 (status: success / skipped / error). 보유 데이터가 정리된 날짜의 로그도 남긴다 |
 
 ---
 
@@ -104,7 +104,7 @@ import { getPensionPool } from "@/lib/pension-db"
 | `HoldingsChart` | 주가·비중 이중 라인 차트 |
 | `RankBarChart` | TOP 20 가로 바차트 (클릭 → 상세 시계열) |
 | `ScoreBadge` | 점수 뱃지 (0~39pt: 회색, 40~69pt: 파랑, 70pt+: 초록) |
-| `StockSeriesPanel` | 공통 차트+테이블 패널 — 주가 추이 + 비중(%) 추이 + 종목 추세(4지표 0~100 정규화) + 날짜별 상세 테이블. holdings·price-rise·volume-change·recommend 4개 화면에서 공통 사용. `ChartPoint` 타입 export |
+| `StockSeriesPanel` | 공통 차트+테이블 패널 — 주가 추이 + 비중(%) 추이 + 종목 추세(4지표 0~100 정규화) + 날짜별 상세 테이블. holdings·price-rise·volume-change·recommend 4개 화면에서 공통 사용. `ChartPoint` 타입 export. `daily` prop: 1개월 조회면 `true`(일자별 차트), 그 외 `false`(월별 마지막 수집일만 표시). 상세 테이블은 항상 전체 보관일 표시 |
 | 요약 테이블 패턴 | 모든 화면 공통: 5열(항목/기초/기말/변화/변동(%)), 4행(주가/비중/수량/투자금액). 상세 영역과 카드 그리드 모두 동일 구조 |
 | ETF 소개 카드 패턴 | holdings·price-rise·volume-change·recommend 공통: IEMG/EEM/EWY 3열 그리드, iShares 최신 자료 보기 링크 버튼 포함 |
 | ETF 요약 카드 패턴 | 4개 화면 공통: `getEtfSummary(days?)` 결과 → ETF별 보유금액·증감·분석기간·기초금액·3ETF 비중·종목당평균 3열 카드 |
@@ -137,7 +137,7 @@ triggerCollect()            // startCollection() 호출
 getCollectStatusAction()    // getCollectStatus() 폴링용
 ```
 
-- `spawn(pythonCmd, ["fetch_holdings.py"], { cwd: collector/etf })` 로 실행하고 종료 시 로그를 DB에 적재
+- `spawn(pythonCmd, ["fetch_holdings.py"], { cwd: collector/etf })` 로 실행한다. 로그 적재·한글 종목명 반영·보관 정리는 Python 수집기가 한다
 - 실행 상태는 모듈 전역에 보관하므로 **서버리스(Vercel)에서는 동작하지 않는다** —
   로컬/상시 구동 환경 전용 (`instrumentation.ts` 의 스케줄도 동일한 이유로 Vercel에서 비활성)
 

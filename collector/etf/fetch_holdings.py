@@ -22,6 +22,24 @@ ETF_LIST = ["IEMG", "EEM", "EWY"]
 REQUEST_DELAY = 0.5
 
 
+def run_maintenance(dry_run: bool = False) -> bool:
+    """수집 후 정리 — 한국 종목명 한글 반영, 보관 규칙에서 벗어난 날짜 삭제"""
+    ok = True
+    if not dry_run:
+        try:
+            print(f"  [한글 종목명] {db.apply_korean_names()}건 반영")
+        except Exception as e:
+            print(f"  [한글 종목명] FAIL: {e}")
+            ok = False
+    try:
+        dates, rows = db.prune_holdings(dry_run=dry_run)
+        print(f"  [보관 정리] {'DRY: 삭제 예정' if dry_run else '삭제'} {len(dates)}일 {rows}건")
+    except Exception as e:
+        print(f"  [보관 정리] FAIL: {e}")
+        ok = False
+    return ok
+
+
 def run_daily(etf_list: list[str] | None = None, dry_run: bool = False):
     if etf_list is None:
         etf_list = ETF_LIST
@@ -70,10 +88,13 @@ def run_daily(etf_list: list[str] | None = None, dry_run: bool = False):
                 db.log_fetch(etf, today, "error", row_count=0, error_msg=str(e))
             total_fail += 1
 
+    print()
+    maintenance_ok = run_maintenance(dry_run)
+
     print(f"\n{'='*60}")
     print(f"  완료: OK={total_ok}  SKIP={total_skip}  FAIL={total_fail}")
     print(f"{'='*60}\n")
-    return total_fail == 0
+    return total_fail == 0 and maintenance_ok
 
 
 def main():

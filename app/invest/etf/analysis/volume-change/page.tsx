@@ -293,7 +293,7 @@ export default function VolumeChangePage() {
                   })()}
                 </div>
 
-                <StockSeriesPanel data={chartData} />
+                <StockSeriesPanel data={chartData} daily={period === 30} />
               </>
             )}
           </>

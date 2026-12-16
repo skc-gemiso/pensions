@@ -473,7 +473,7 @@ export default function RecommendPage() {
                   })()}
                 </div>
 
-                {chartData.length > 0 && <StockSeriesPanel data={chartData} />}
+                {chartData.length > 0 && <StockSeriesPanel data={chartData} daily={period === 30} />}
               </>
             )}
           </>

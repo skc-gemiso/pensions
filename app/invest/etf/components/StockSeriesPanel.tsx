@@ -26,6 +26,11 @@ function normalize(arr: number[]): number[] {
   return arr.map((v) => ((v - min) / (max - min)) * 100)
 }
 
+// 월별 마지막 수집일만 남긴다 — 오래된 데이터는 월 1일만 보관하므로 간격을 월로 통일한다
+function toMonthly(data: ChartPoint[]): ChartPoint[] {
+  return data.filter((d, i) => d.date.slice(0, 7) !== data[i + 1]?.date.slice(0, 7))
+}
+
 type NormPoint = ChartPoint & { norm_price: number; norm_weight: number; norm_shares: number; norm_value: number }
 
 function CombinedTooltip({ active, payload, label }: { active?: boolean; payload?: { payload: ChartPoint }[]; label?: string }) {
@@ -42,14 +47,18 @@ function CombinedTooltip({ active, payload, label }: { active?: boolean; payload
   )
 }
 
-export function StockSeriesPanel({ data }: { data: ChartPoint[] }) {
+// daily: 차트를 일자별로 표시 (1개월 조회). 아니면 월 간격으로 표시한다. 상세 테이블은 항상 전체 보관일을 보여준다
+export function StockSeriesPanel({ data, daily }: { data: ChartPoint[]; daily: boolean }) {
   if (data.length === 0) return null
 
-  const nPrice  = normalize(data.map((d) => d.price_krw))
-  const nWeight = normalize(data.map((d) => d.weight))
-  const nShares = normalize(data.map((d) => d.shares))
-  const nValue  = normalize(data.map((d) => d.nation_value))
-  const normData: NormPoint[] = data.map((d, i) => ({
+  const chart = daily ? data : toMonthly(data)
+  const tickDate = (v: string) => (daily ? v.slice(5) : v.slice(2, 7))
+
+  const nPrice  = normalize(chart.map((d) => d.price_krw))
+  const nWeight = normalize(chart.map((d) => d.weight))
+  const nShares = normalize(chart.map((d) => d.shares))
+  const nValue  = normalize(chart.map((d) => d.nation_value))
+  const normData: NormPoint[] = chart.map((d, i) => ({
     ...d,
     norm_price:   nPrice[i],
     norm_weight:  nWeight[i],
@@ -67,24 +76,24 @@ export function StockSeriesPanel({ data }: { data: ChartPoint[] }) {
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <h3 className="text-sm font-semibold text-gray-800 mb-3">주가 추이</h3>
           <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={data} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+            <LineChart data={chart} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-              <XAxis dataKey="date" tick={{ fontSize: 10, fill: "#374151" }} tickFormatter={(v) => v.slice(5)} />
+              <XAxis dataKey="date" tick={{ fontSize: 10, fill: "#374151" }} tickFormatter={tickDate} />
               <YAxis tick={{ fontSize: 10, fill: "#374151" }} domain={["auto", "auto"]} />
               <Tooltip formatter={(v: unknown) => fmt(v as number, 0)} labelFormatter={(l) => String(l)} {...TT} />
-              <Line type="monotone" dataKey="price_krw" stroke="#2563eb" dot={false} strokeWidth={2} name="주가(KRW)" />
+              <Line type="monotone" dataKey="price_krw" stroke="#2563eb" dot={!daily} strokeWidth={2} name="주가(KRW)" />
             </LineChart>
           </ResponsiveContainer>
         </div>
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <h3 className="text-sm font-semibold text-gray-800 mb-3">비중(%) 추이</h3>
           <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={data} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+            <LineChart data={chart} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-              <XAxis dataKey="date" tick={{ fontSize: 10, fill: "#374151" }} tickFormatter={(v) => v.slice(5)} />
+              <XAxis dataKey="date" tick={{ fontSize: 10, fill: "#374151" }} tickFormatter={tickDate} />
               <YAxis tick={{ fontSize: 10, fill: "#374151" }} domain={["auto", "auto"]} />
               <Tooltip formatter={(v: unknown) => `${fmt(v as number, 1)}%`} labelFormatter={(l) => String(l)} {...TT} />
-              <Line type="monotone" dataKey="weight" stroke="#16a34a" dot={false} strokeWidth={2} name="비중" />
+              <Line type="monotone" dataKey="weight" stroke="#16a34a" dot={!daily} strokeWidth={2} name="비중" />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -110,19 +119,20 @@ export function StockSeriesPanel({ data }: { data: ChartPoint[] }) {
         <ResponsiveContainer width="100%" height={260}>
           <LineChart data={normData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-            <XAxis dataKey="date" tick={{ fontSize: 10, fill: "#374151" }} tickFormatter={(v) => v.slice(5)} />
+            <XAxis dataKey="date" tick={{ fontSize: 10, fill: "#374151" }} tickFormatter={tickDate} />
             <YAxis tick={{ fontSize: 10, fill: "#374151" }} domain={[0, 100]} tickFormatter={(v) => `${Math.round(v)}`} />
             <Tooltip content={<CombinedTooltip />} />
-            <Line type="monotone" dataKey="norm_price"  stroke="#2563eb" dot={false} strokeWidth={2} name="주가" />
-            <Line type="monotone" dataKey="norm_weight" stroke="#16a34a" dot={false} strokeWidth={2} name="비중(%)" />
-            <Line type="monotone" dataKey="norm_shares" stroke="#f97316" dot={false} strokeWidth={2} name="보유 수량" />
-            <Line type="monotone" dataKey="norm_value"  stroke="#7c3aed" dot={false} strokeWidth={2} name="보유 금액" />
+            <Line type="monotone" dataKey="norm_price"  stroke="#2563eb" dot={!daily} strokeWidth={2} name="주가" />
+            <Line type="monotone" dataKey="norm_weight" stroke="#16a34a" dot={!daily} strokeWidth={2} name="비중(%)" />
+            <Line type="monotone" dataKey="norm_shares" stroke="#f97316" dot={!daily} strokeWidth={2} name="보유 수량" />
+            <Line type="monotone" dataKey="norm_value"  stroke="#7c3aed" dot={!daily} strokeWidth={2} name="보유 금액" />
           </LineChart>
         </ResponsiveContainer>
       </div>
 
       {/* 날짜별 상세 테이블 */}
       <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <p className="px-4 py-2 text-xs text-gray-400 border-b border-gray-100">증감은 바로 이전 보관일과 비교한 값입니다.</p>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-200">

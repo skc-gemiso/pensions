@@ -311,7 +311,7 @@ export default function HoldingsPage() {
             })()}
           </div>
 
-          {!loading && chartData.length > 0 && <StockSeriesPanel data={chartData} />}
+          {!loading && chartData.length > 0 && <StockSeriesPanel data={chartData} daily={period === 30} />}
         </>
       )}
       </div>
