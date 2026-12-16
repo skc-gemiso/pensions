@@ -1,6 +1,6 @@
 # 생활 기록 공용 모듈 — 기술 명세
 
-건강·보험·자동차는 화면 구성이 같아 코드를 공유하고 **테이블만 메뉴별로 분리**한다.
+건강·보험·자동차·자료실는 화면 구성이 같아 코드를 공유하고 **테이블만 메뉴별로 분리**한다.
 
 | 파일 | 역할 |
 |------|------|
@@ -17,6 +17,7 @@
 | `health` | `my_health` | `member_nm` | `health_date` | 환경 변수 `HEALTH_MEMBERS` | |
 | `insurance` | `my_insurance` | `category` | `record_date` | 환경 변수 `INSURANCE_CATEGORIES` | |
 | `car` | `my_car` | `category` | `record_date` | 코드 `CAR_CATEGORIES` | `car_nm` (차량) |
+| `archive` | `my_archive` | `category` | `record_date` | 코드 `ARCHIVE_CATEGORIES` | |
 
 첨부파일 테이블은 `{테이블}_file` 이고 기록을 지우면 `ON DELETE CASCADE` 로 함께 지워진다.
 

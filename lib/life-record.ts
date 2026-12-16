@@ -1,7 +1,7 @@
 /**
- * 생활 > 건강·보험·자동차 기록의 공용 정의. 화면(클라이언트)과 서버가 함께 쓴다.
+ * 생활 > 건강·보험·자동차·자료실 기록의 공용 정의. 화면(클라이언트)과 서버가 함께 쓴다.
  *
- * 세 메뉴는 화면 구성이 같고 테이블만 다르다. 다른 점은 전부 아래 LIFE_SPECS 에 모은다.
+ * 네 메뉴는 화면 구성이 같고 테이블만 다르다. 다른 점은 전부 아래 LIFE_SPECS 에 모은다.
  * 개인 정보가 섞인 값(대상자·보험 구분·차량명)은 여기가 아니라 환경 변수에 둔다 → lib/settings.ts
  */
 
@@ -14,9 +14,9 @@ export const MAX_FILE_SIZE = 4 * 1024 * 1024
 /** 본문 이미지는 이 주소 + 경로로 넣는다. 열 때마다 권한을 확인한다 (app/api/life/image) */
 export const CONTENT_IMAGE_URL = "/api/life/image?path="
 /** 본문 이미지의 Storage 경로 형식 (정규식) */
-export const CONTENT_IMAGE_PATH = "(?:health|insurance|car)/content/[0-9a-f-]{36}\\.[a-z]+"
+export const CONTENT_IMAGE_PATH = "(?:health|insurance|car|archive)/content/[0-9a-f-]{36}\\.[a-z]+"
 
-export type LifeKind = "health" | "insurance" | "car"
+export type LifeKind = "health" | "insurance" | "car" | "archive"
 
 type LifeSpec = {
   /** 첨부파일 테이블은 `{table}_file` */
@@ -45,9 +45,14 @@ export const LIFE_SPECS: Record<LifeKind, LifeSpec> = {
     table: "my_car", fileFkCol: "car_id", groupCol: "category", dateCol: "record_date", hasCar: true,
     recordLabel: "자동차 기록", groupLabel: "구분", priceLabel: "금액", groupEnv: null,
   },
+  archive: {
+    table: "my_archive", fileFkCol: "archive_id", groupCol: "category", dateCol: "record_date", hasCar: false,
+    recordLabel: "자료 기록", groupLabel: "구분", priceLabel: "금액", groupEnv: null,
+  },
 }
 
 export const CAR_CATEGORIES = ["정비 이력", "보험·검사", "주유비"]
+export const ARCHIVE_CATEGORIES = ["개인자료", "IT자료", "생활자료", "기타자료"]
 
 /** 서버 액션·API 는 화면 밖에서도 호출되므로 kind 를 테이블명으로 쓰기 전에 반드시 확인한다 */
 export function isLifeKind(v: unknown): v is LifeKind {

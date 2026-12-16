@@ -1102,7 +1102,7 @@ function ManageRow({ item, onEdit, onUpdated }: ManageRowProps) {
           title={item.shopping_cnt > 0
             ? `쇼핑 구매 내역 ${item.shopping_cnt}건이 참조 중이라 삭제할 수 없습니다`
             : item.life_cnt > 0
-            ? `건강·보험·자동차 기록 ${item.life_cnt}건이 참조 중이라 삭제할 수 없습니다`
+            ? `건강·보험·자동차·자료실 기록 ${item.life_cnt}건이 참조 중이라 삭제할 수 없습니다`
             : item.info_cnt > 0
               ? `월별 실적 ${item.info_cnt}건도 함께 삭제됩니다`
               : "삭제"}

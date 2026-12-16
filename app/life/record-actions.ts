@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/guard"
 import { deleteFile, getSignedUrl } from "@/lib/supabase-storage"
 import { carNameFromEnv, healthDefaultsFromEnv, healthMembersFromEnv, insuranceCategoriesFromEnv } from "@/lib/settings"
 import {
-  CAR_CATEGORIES, CONTENT_IMAGE_PATH, LIFE_SPECS, REF_GROUP, isLifeKind,
+  ARCHIVE_CATEGORIES, CAR_CATEGORIES, CONTENT_IMAGE_PATH, LIFE_SPECS, REF_GROUP, isLifeKind,
   type LifeFile, type LifeInput, type LifeKind, type LifeOptions, type LifeRecord,
 } from "@/lib/life-record"
 
@@ -26,7 +26,7 @@ async function getContent(table: string, id: number): Promise<string> {
 
 /**
  * 저장·삭제 뒤 더는 쓰이지 않는 본문 이미지를 지운다.
- * 본문을 복사해 다른 기록에 붙여넣었을 수 있어 세 메뉴 어디에도 없을 때만 지운다.
+ * 본문을 복사해 다른 기록에 붙여넣었을 수 있어 네 메뉴 어디에도 없을 때만 지운다.
  * 기록은 이미 처리된 뒤라 실패해도 파일만 남을 뿐이므로 오류로 올리지 않는다.
  */
 async function deleteUnusedImages(oldContent: string) {
@@ -49,6 +49,7 @@ export async function getLifeOptions(kind: LifeKind): Promise<LifeOptions> {
   const none = { default_group: "", default_card_nm: "", car_nm: "" }
   if (kind === "health") return { ...none, ...healthDefaultsFromEnv(), groups: healthMembersFromEnv() }
   if (kind === "insurance") return { ...none, groups: insuranceCategoriesFromEnv() }
+  if (kind === "archive") return { ...none, groups: ARCHIVE_CATEGORIES }
   return { ...none, groups: CAR_CATEGORIES, car_nm: carNameFromEnv() }
 }
 

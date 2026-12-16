@@ -38,7 +38,8 @@ ETF 기반 장기 투자 시뮬레이션을 통해 퇴직 후 자산·배당 계
 ├── /shopping                    쇼핑 (구매 목록 + 참고 자료)
 ├── /life/health                 건강 기록 (대상자별 진료·비용·첨부파일)
 ├── /life/insurance              보험 기록 (상품별 기록·비용·첨부파일)
-└── /life/car                    자동차 기록 (정비·보험·검사·주유)
+├── /life/car                    자동차 기록 (정비·보험·검사·주유)
+└── /life/archive                자료실 (개인·IT·생활·기타 자료)
 /login                           로그인
 /register                        회원가입
 ```
@@ -289,17 +290,18 @@ ETF 기반 장기 투자 시뮬레이션을 통해 퇴직 후 자산·배당 계
 
 ---
 
-### 보험 기록 (`/life/insurance`) · 자동차 기록 (`/life/car`)
+### 보험 기록 (`/life/insurance`) · 자동차 기록 (`/life/car`) · 자료실 (`/life/archive`)
 
-건강과 같은 화면이다 (기록 + 참고 자료, 구분 필터, 비공개 첨부파일). 테이블은 `my_insurance`·`my_car` 로 따로 둔다.
+건강과 같은 화면이다 (기록 + 참고 자료, 구분 필터, 비공개 첨부파일). 테이블은 `my_insurance`·`my_car`·`my_archive` 로 따로 둔다.
 
 | 메뉴 | 구분 | 추가 항목 |
 |------|------|-----------|
 | 보험 | 환경 변수 `INSURANCE_CATEGORIES` | |
 | 자동차 | 정비 이력 / 보험·검사 / 주유비 | 차량 (기본값 `CAR_NAME`) |
+| 자료실 | 개인자료 / IT자료 / 생활자료 / 기타자료 | |
 
-- DB 마이그레이션: `v035_add_insurance_car` (lib/auth-db.ts)
-- 상세 문서: [life/insurance/insurance_project.md](life/insurance/insurance_project.md), [life/car/car_project.md](life/car/car_project.md)
+- DB 마이그레이션: `v035_add_insurance_car`, `v036_add_archive` (lib/auth-db.ts)
+- 상세 문서: [life/insurance/insurance_project.md](life/insurance/insurance_project.md), [life/car/car_project.md](life/car/car_project.md), [life/archive/archive_project.md](life/archive/archive_project.md)
 
 ---
 

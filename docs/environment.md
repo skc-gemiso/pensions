@@ -44,8 +44,8 @@ pensions/
 │   │   └── stock/
 │   │       ├── page.tsx                  주식 투자 (포트폴리오·차트·거래내역)
 │   │       └── actions.ts               주식 CRUD + 네이버 주가 수집 Server Actions
-│   │   ├── life/image/route.ts           건강·보험·자동차 본문 이미지 업로드·보기 (비공개)
-│   │   ├── life/upload/route.ts          건강·보험·자동차 첨부파일 업로드 (Supabase Storage, 비공개)
+│   │   ├── life/image/route.ts           건강·보험·자동차·자료실 본문 이미지 업로드·보기 (비공개)
+│   │   ├── life/upload/route.ts          건강·보험·자동차·자료실 첨부파일 업로드 (Supabase Storage, 비공개)
 │   │   └── shopping/
 │   │       ├── upload/route.ts            첨부파일 업로드 (Supabase Storage)
 │   │       └── content-image/route.ts     본문 인라인 이미지 업로드
@@ -76,11 +76,12 @@ pensions/
 │   │   ├── power/
 │   │   │   ├── page.tsx                  전기요금 관리 (청구·일별 사용량·요금표)
 │   │   │   └── actions.ts               전기요금 Server Actions
-│   │   ├── RecordBoard.tsx               건강·보험·자동차 공용 화면
-│   │   ├── record-actions.ts            건강·보험·자동차 공용 Server Actions
+│   │   ├── RecordBoard.tsx               건강·보험·자동차·자료실 공용 화면
+│   │   ├── record-actions.ts            건강·보험·자동차·자료실 공용 Server Actions
 │   │   ├── health/page.tsx               건강 기록
 │   │   ├── insurance/page.tsx            보험 기록
-│   │   └── car/page.tsx                  자동차 기록
+│   │   ├── car/page.tsx                  자동차 기록
+│   │   └── archive/page.tsx              자료실
 │   ├── shopping/
 │   │   ├── page.tsx                      쇼핑 관리 (구매·참고자료·첨부파일)
 │   │   └── actions.ts                   쇼핑 CRUD + Signed URL 발급
@@ -106,7 +107,7 @@ pensions/
 │   ├── pension-nat-calc.ts               국민연금 조기수령 시나리오 (감액·적립식 재투자)
 │   ├── etf-collector.ts                  ETF Python 수집기 기동·상태 관리
 │   ├── usa-collector.ts                  미국 지표·환율 수집기 기동·상태 관리
-│   ├── life-record.ts                    건강·보험·자동차 공용 정의 (테이블·표시명·타입)
+│   ├── life-record.ts                    건강·보험·자동차·자료실 공용 정의 (테이블·표시명·타입)
 │   ├── supabase-storage.ts               Supabase Storage 업로드·Signed URL·삭제
 │   ├── card-crypto.ts                    카드 민감정보 AES-256-GCM 암/복호화
 │   ├── power-calc.ts                     전기요금 계산 (계절 안분 일할계산·누진·복지할인)

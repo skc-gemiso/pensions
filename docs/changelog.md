@@ -4,6 +4,10 @@
 
 ## 2026-12-16
 
+### 자료실 — v036
+- `/life/archive` 추가 (admin 전용). 구분 4개(개인·IT·생활·기타자료)와 참고 자료, 첨부파일. 테이블 `my_archive`·`my_archive_file`
+- 자동차와 같은 공용 화면을 쓰고, 자료실이 참조하는 카드 항목도 생활비 관리에서 삭제할 수 없다
+
 ### ETF 수집 워크플로 — Microsoft 저장소 403 대응
 - 러너에 기본 등록된 `packages.microsoft.com` 이 403 을 돌려주면 `playwright install chromium --with-deps` 가 실패
 - 크롬 설치에 쓰이지 않는 저장소라, `.github/workflows/etf-collect.yml` 에서 설치 전에 목록에서 제거

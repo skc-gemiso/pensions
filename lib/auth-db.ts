@@ -917,6 +917,50 @@ async function _applyMigrations(): Promise<void> {
     await pool.query("INSERT INTO app_migrations (name) VALUES ('v032_add_life_menus')")
   }
 
+  // v036: 생활 > 자료실 테이블과 메뉴 추가 (admin 전용). category 가 'ref' 면 참고 자료다
+  const { rows: v036 } = await pool.query<{ name: string }>(
+    "SELECT name FROM app_migrations WHERE name = 'v036_add_archive'"
+  )
+  if (v036.length === 0) {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS my_archive (
+        id           SERIAL PRIMARY KEY,
+        category     TEXT NOT NULL,
+        title        TEXT NOT NULL,
+        record_date  DATE,
+        card_item_id INT  REFERENCES my_cost_item(id),
+        price        INT,
+        place        TEXT,
+        content      TEXT,
+        created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CHECK (category = 'ref' OR record_date IS NOT NULL)
+      )
+    `)
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS my_archive_file (
+        id           SERIAL PRIMARY KEY,
+        archive_id   INT  NOT NULL REFERENCES my_archive(id) ON DELETE CASCADE,
+        file_nm      TEXT NOT NULL,
+        storage_path TEXT NOT NULL,
+        mime_type    TEXT,
+        file_size    INT,
+        created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `)
+    await pool.query(`
+      INSERT INTO app_menus (id, label, href, parent_id, sort_order)
+      VALUES ('life-archive', '자료실', '/life/archive', 'life', 60)
+      ON CONFLICT (id) DO NOTHING
+    `)
+    await pool.query(`
+      INSERT INTO app_role_menus (role, menu_id)
+      VALUES ('admin', 'life-archive')
+      ON CONFLICT DO NOTHING
+    `)
+    await pool.query("INSERT INTO app_migrations (name) VALUES ('v036_add_archive')")
+  }
+
   // v031: 투자 > 장암2구역 투자 현황 메뉴 추가 (admin 전용)
   const { rows: v031 } = await pool.query<{ name: string }>(
     "SELECT name FROM app_migrations WHERE name = 'v031_add_jangam2_menu'"

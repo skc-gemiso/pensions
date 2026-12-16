@@ -35,7 +35,7 @@ CREATE TABLE my_shopping (
 | 나머지 | `NULL` |
 
 **지금은 쇼핑만 쓴다.** 예전에는 주식 투자 「투자 이력」이 `category = 'stock'` 으로 함께 썼지만
-2026-10 에 전용 테이블 `my_history` 로 분리됐다. 건강·보험·자동차의 참고 자료도 각자 테이블에 저장한다
+2026-10 에 전용 테이블 `my_history` 로 분리됐다. 건강·보험·자동차·자료실의 참고 자료도 각자 테이블에 저장한다
 ([life_record_task.md](../life/life_record_task.md)).
 
 `category` 구분값은 `app/shopping/ref-groups.ts` 의 `REF_GROUPS` 에 있고 지금은 `ref` 하나다.

@@ -25,7 +25,7 @@ export type ManagedCostItem = CostItem & {
   first_ym: string | null
   last_ym: string | null
   shopping_cnt: number
-  /** 건강·보험·자동차 기록 건수 합계 */
+  /** 건강·보험·자동차·자료실 기록 건수 합계 */
   life_cnt: number
 }
 
@@ -240,7 +240,8 @@ export async function getAllCostItems(): Promise<ManagedCostItem[]> {
       (SELECT COUNT(*)::int FROM my_shopping s WHERE s.card_item_id = i.id) AS shopping_cnt,
       (SELECT COUNT(*)::int FROM my_health h WHERE h.card_item_id = i.id)
         + (SELECT COUNT(*)::int FROM my_insurance n WHERE n.card_item_id = i.id)
-        + (SELECT COUNT(*)::int FROM my_car r WHERE r.card_item_id = i.id) AS life_cnt
+        + (SELECT COUNT(*)::int FROM my_car r WHERE r.card_item_id = i.id)
+        + (SELECT COUNT(*)::int FROM my_archive a WHERE a.card_item_id = i.id) AS life_cnt
     FROM my_cost_item i
     LEFT JOIN my_card cd ON cd.id = i.card_id
     ORDER BY
@@ -343,7 +344,8 @@ export async function deleteCostItem(id: number): Promise<void> {
       `SELECT (SELECT COUNT(*)::int FROM my_shopping WHERE card_item_id = $1) AS shopping_cnt,
               (SELECT COUNT(*)::int FROM my_health WHERE card_item_id = $1)
                 + (SELECT COUNT(*)::int FROM my_insurance WHERE card_item_id = $1)
-                + (SELECT COUNT(*)::int FROM my_car WHERE card_item_id = $1) AS life_cnt`,
+                + (SELECT COUNT(*)::int FROM my_car WHERE card_item_id = $1)
+                + (SELECT COUNT(*)::int FROM my_archive WHERE card_item_id = $1) AS life_cnt`,
       [id]
     )
     const shoppingCnt = rows[0]?.shopping_cnt ?? 0
@@ -352,7 +354,7 @@ export async function deleteCostItem(id: number): Promise<void> {
     }
     const lifeCnt = rows[0]?.life_cnt ?? 0
     if (lifeCnt > 0) {
-      throw new Error(`건강·보험·자동차 기록 ${lifeCnt}건이 이 항목을 결제수단으로 참조하고 있어 삭제할 수 없습니다.`)
+      throw new Error(`건강·보험·자동차·자료실 기록 ${lifeCnt}건이 이 항목을 결제수단으로 참조하고 있어 삭제할 수 없습니다.`)
     }
 
     await client.query(`DELETE FROM my_cost_info WHERE item_id = $1`, [id])

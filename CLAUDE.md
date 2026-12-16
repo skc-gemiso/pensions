@@ -16,6 +16,7 @@
 | `app/life/health/**` | `docs/life/health/health_project.md`, `docs/life/health/health_task.md` |
 | `app/life/insurance/**` | `docs/life/insurance/insurance_project.md`, `docs/life/insurance/insurance_task.md` |
 | `app/life/car/**` | `docs/life/car/car_project.md`, `docs/life/car/car_task.md` |
+| `app/life/archive/**` | `docs/life/archive/archive_project.md`, `docs/life/archive/archive_task.md` |
 | `app/life/RecordBoard.tsx`, `app/life/record-actions.ts`, `lib/life-record.ts`, `app/api/life/**` | `docs/life/life_record_task.md` |
 | `app/sim/**` | `docs/sim/sim_project.md`, `docs/sim/sim_task.md` |
 | `app/magic/**` | `docs/magic/magic_project.md`, `docs/magic/magic_task.md` |
