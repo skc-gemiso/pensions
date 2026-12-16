@@ -817,6 +817,24 @@ async function _applyMigrations(): Promise<void> {
     await pool.query("INSERT INTO app_migrations (name) VALUES ('v033_add_health')")
   }
 
+  // v034: 건강 참고 자료 — 대상자(member_nm)에 'ref' 를 넣어 구분하고 일자는 비운다 (v033 뒤에 실행돼야 한다)
+  const { rows: v034 } = await pool.query<{ name: string }>(
+    "SELECT name FROM app_migrations WHERE name = 'v034_health_ref'"
+  )
+  if (v034.length === 0) {
+    await pool.query(`
+      ALTER TABLE my_health
+        ADD COLUMN IF NOT EXISTS place TEXT,
+        ALTER COLUMN health_date DROP NOT NULL
+    `)
+    await pool.query(`ALTER TABLE my_health DROP CONSTRAINT IF EXISTS my_health_date_check`)
+    await pool.query(`
+      ALTER TABLE my_health ADD CONSTRAINT my_health_date_check
+        CHECK (member_nm = 'ref' OR health_date IS NOT NULL)
+    `)
+    await pool.query("INSERT INTO app_migrations (name) VALUES ('v034_health_ref')")
+  }
+
   // v032: 생활 > 건강·보험·자동차 메뉴 추가 (admin 전용)
   const { rows: v032 } = await pool.query<{ name: string }>(
     "SELECT name FROM app_migrations WHERE name = 'v032_add_life_menus'"

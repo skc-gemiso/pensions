@@ -11,11 +11,14 @@ import {
   type Health, type HealthFile,
 } from "./actions"
 import { MAX_FILE_SIZE } from "./file-limit"
+import { REF_MEMBER } from "./ref-member"
 
 const INPUT = "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:border-blue-500 placeholder:text-gray-400"
 const LABEL = "block text-xs text-gray-500 mb-1"
 const BTN_PRIMARY = "px-3 py-1.5 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 disabled:opacity-50"
 const BTN_GRAY = "px-3 py-1.5 bg-gray-100 text-gray-700 text-xs rounded-lg hover:bg-gray-200 disabled:opacity-50"
+
+const MODES = [{ ref: false, label: "건강 기록" }, { ref: true, label: "참고 자료" }]
 
 const BADGE = [
   "bg-blue-50 text-blue-600", "bg-purple-50 text-purple-600", "bg-green-50 text-green-600",
@@ -90,6 +93,7 @@ function FileDropZone({ onFiles }: { onFiles: (files: File[]) => void }) {
 function HealthView({ item, members, onAdd, onEdit, onDeleted }: {
   item: Health; members: string[]; onAdd: () => void; onEdit: () => void; onDeleted: () => void
 }) {
+  const isRef = item.member_nm === REF_MEMBER
   const [files, setFiles] = useState<HealthFile[] | null>(null)
   const [error, setError] = useState("")
 
@@ -102,7 +106,7 @@ function HealthView({ item, members, onAdd, onEdit, onDeleted }: {
   }, [item.id])
 
   async function handleDelete() {
-    if (!confirm(`"${item.title}" 기록과 첨부파일을 삭제하시겠습니까?`)) return
+    if (!confirm(`"${item.title}" 항목과 첨부파일을 삭제하시겠습니까?`)) return
     try {
       await deleteHealth(item.id)
       onDeleted()
@@ -125,15 +129,22 @@ function HealthView({ item, members, onAdd, onEdit, onDeleted }: {
       <div className="flex-1 overflow-y-auto space-y-3">
         <table className="w-full text-sm">
           <tbody className="divide-y divide-gray-100">
+            {isRef ? (
+              <tr>
+                <td className="py-2 pr-3 text-xs text-gray-500 whitespace-nowrap">등록일</td>
+                <td className="py-2 text-gray-800 whitespace-nowrap" colSpan={3}>{item.created_at}</td>
+              </tr>
+            ) : (
+              <tr>
+                <td className="py-2 pr-3 text-xs text-gray-500 whitespace-nowrap">대상</td>
+                <td className="py-2"><MemberBadge name={item.member_nm} members={members} /></td>
+                <td className="py-2 pl-4 pr-3 text-xs text-gray-500 whitespace-nowrap">일자</td>
+                <td className="py-2 text-gray-800 whitespace-nowrap">{item.health_date}</td>
+              </tr>
+            )}
             <tr>
-              <td className="py-2 pr-3 text-xs text-gray-500 whitespace-nowrap">대상</td>
-              <td className="py-2"><MemberBadge name={item.member_nm} members={members} /></td>
-              <td className="py-2 pl-4 pr-3 text-xs text-gray-500 whitespace-nowrap">일자</td>
-              <td className="py-2 text-gray-800 whitespace-nowrap">{item.health_date}</td>
-            </tr>
-            <tr>
-              <td className="py-2 pr-3 text-xs text-gray-500 whitespace-nowrap">결제수단</td>
-              <td className="py-2 text-gray-800">{item.card_item_nm ?? "—"}</td>
+              <td className="py-2 pr-3 text-xs text-gray-500 whitespace-nowrap">{isRef ? "구매처" : "결제수단"}</td>
+              <td className="py-2 text-gray-800">{(isRef ? item.place : item.card_item_nm) ?? "—"}</td>
               <td className="py-2 pl-4 pr-3 text-xs text-gray-500 whitespace-nowrap">가격</td>
               <td className="py-2 text-gray-800">{item.price != null ? `${fmt(item.price)}원` : "—"}</td>
             </tr>
@@ -157,7 +168,8 @@ function HealthView({ item, members, onAdd, onEdit, onDeleted }: {
 
 // ── 추가 / 편집 ───────────────────────────────────────────────────────────────
 
-function HealthForm({ item, defaultMember, members, cards, onSaved, onChanged, onCancel }: {
+function HealthForm({ isRef, item, defaultMember, members, cards, onSaved, onChanged, onCancel }: {
+  isRef: boolean
   item: Health | null
   defaultMember: string
   members: string[]
@@ -169,11 +181,12 @@ function HealthForm({ item, defaultMember, members, cards, onSaved, onChanged, o
   // 추가 중 파일 업로드만 실패하면 기록은 이미 저장된 상태라, 다시 저장할 때 중복 추가하지 않도록 id 를 기억한다
   const [savedId, setSavedId] = useState<number | null>(item?.id ?? null)
   const [form, setForm] = useState({
-    member_nm: item?.member_nm ?? defaultMember,
+    member_nm: isRef ? REF_MEMBER : item?.member_nm ?? defaultMember,
     title: item?.title ?? "",
     health_date: item?.health_date ?? new Date().toLocaleDateString("sv-SE"),
     card_item_id: item?.card_item_id ? String(item.card_item_id) : "",
     price: item?.price != null ? String(item.price) : "",
+    place: item?.place ?? "",
     content: item?.content ?? "",
   })
   const [files, setFiles] = useState<HealthFile[]>([])
@@ -202,16 +215,17 @@ function HealthForm({ item, defaultMember, members, cards, onSaved, onChanged, o
   async function handleSave() {
     if (!form.member_nm) return setError("대상을 선택하세요.")
     if (!form.title.trim()) return setError("제목을 입력하세요.")
-    if (!form.health_date) return setError("일자를 입력하세요.")
+    if (!isRef && !form.health_date) return setError("일자를 입력하세요.")
     setSaving(true)
     setError("")
     try {
       const data = {
         member_nm: form.member_nm,
         title: form.title,
-        health_date: form.health_date,
+        health_date: form.health_date || null,
         card_item_id: form.card_item_id ? Number(form.card_item_id) : null,
         price: form.price ? Number(form.price) : null,
+        place: form.place.trim() || null,
         content: form.content || null,
       }
       let id = savedId
@@ -224,7 +238,7 @@ function HealthForm({ item, defaultMember, members, cards, onSaved, onChanged, o
       for (const file of pending) if (!(await uploadFile(file, id))) failed.push(file)
       if (failed.length > 0) {
         setPending(failed)
-        setError(`기록은 저장했지만 파일 ${failed.length}개를 올리지 못했습니다. 저장을 눌러 다시 시도하세요.`)
+        setError(`내용은 저장했지만 파일 ${failed.length}개를 올리지 못했습니다. 저장을 눌러 다시 시도하세요.`)
         onChanged()
         return
       }
@@ -264,6 +278,12 @@ function HealthForm({ item, defaultMember, members, cards, onSaved, onChanged, o
       {error && <p className="mb-3 text-xs text-red-600">{error}</p>}
       <div className="flex-1 overflow-y-auto space-y-3">
         <div className="grid grid-cols-2 gap-3">
+          {isRef ? (
+          <div>
+            <label className={LABEL}>구매처</label>
+            <input type="text" value={form.place} onChange={(e) => set("place", e.target.value)} placeholder="구매처" className={INPUT} />
+          </div>
+          ) : (<>
           <div>
             <label className={LABEL}>대상</label>
             <select value={form.member_nm} onChange={(e) => set("member_nm", e.target.value)} className={INPUT}>
@@ -282,6 +302,7 @@ function HealthForm({ item, defaultMember, members, cards, onSaved, onChanged, o
               {cardOptions.map((c) => <option key={c.id} value={c.id}>{c.item_nm}</option>)}
             </select>
           </div>
+          </>)}
           <div>
             <label className={LABEL}>가격 (원)</label>
             <input type="text" inputMode="numeric" placeholder="0" maxLength={11}
@@ -321,6 +342,7 @@ export default function HealthPage() {
   const [members, setMembers] = useState<string[] | null>(null)
   const [cards, setCards] = useState<CardItem[]>([])
   const [list, setList] = useState<Health[] | null>(null)
+  const [isRef, setIsRef] = useState(false)
   const [filter, setFilter] = useState("")
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [mode, setMode] = useState<"view" | "edit" | "add">("view")
@@ -340,13 +362,24 @@ export default function HealthPage() {
   }
 
   const names = members ?? []
-  const rows = (list ?? []).filter((h) => !filter || h.member_nm === filter)
+  const rows = (list ?? []).filter((h) => isRef ? h.member_nm === REF_MEMBER : h.member_nm !== REF_MEMBER && (!filter || h.member_nm === filter))
   const selected = list?.find((h) => h.id === selectedId) ?? null
 
   return (
     <AppLayout>
       <div className="max-w-7xl mx-auto">
-        <div className="flex flex-wrap gap-2 mb-4">
+        <div className="flex items-center gap-1 mb-4 bg-gray-100 rounded-xl p-1 w-fit">
+          {MODES.map((m) => (
+            <button key={m.label} onClick={() => { setIsRef(m.ref); setSelectedId(null); setMode("view") }}
+              className={`px-5 py-2 rounded-lg text-sm font-medium transition-colors ${
+                isRef === m.ref ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"
+              }`}>
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        {!isRef && <div className="flex flex-wrap gap-2 mb-4">
           {["", ...names].map((m) => (
             <button key={m} onClick={() => { setFilter(m); if (mode === "view") setSelectedId(null) }}
               className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors border ${
@@ -355,9 +388,9 @@ export default function HealthPage() {
               {m || "전체"}
             </button>
           ))}
-        </div>
+        </div>}
 
-        {members?.length === 0 && (
+        {!isRef && members?.length === 0 && (
           <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-700">
             대상자가 설정되지 않았습니다. 환경 변수 HEALTH_MEMBERS 에 이름을 쉼표로 구분해 등록하세요.
           </p>
@@ -367,7 +400,7 @@ export default function HealthPage() {
         <div className="flex flex-col md:flex-row gap-4 md:h-[calc(100vh-200px)]">
           <div className="md:w-[27rem] max-h-80 md:max-h-none shrink-0 bg-white rounded-xl border border-gray-200 overflow-hidden flex flex-col">
             <div className="px-4 py-3 border-b border-gray-100 bg-gray-50">
-              <span className="text-sm font-semibold text-gray-600">건강 기록 ({fmt(rows.length)}건)</span>
+              <span className="text-sm font-semibold text-gray-600">{isRef ? "참고 자료" : "건강 기록"} ({fmt(rows.length)}건)</span>
             </div>
             <div className="flex-1 overflow-y-auto">
               {!list && !loadError && <p className="text-xs text-gray-400 text-center py-8">로딩 중…</p>}
@@ -378,8 +411,8 @@ export default function HealthPage() {
                     mode !== "add" && selectedId === h.id ? "bg-blue-50 border-l-2 border-l-blue-500" : ""
                   }`}>
                   <div className="flex items-center gap-2 mb-0.5">
-                    <MemberBadge name={h.member_nm} members={names} />
-                    <span className="text-sm text-gray-400">{h.health_date}</span>
+                    {!isRef && <MemberBadge name={h.member_nm} members={names} />}
+                    <span className="text-sm text-gray-400">{h.health_date ?? h.created_at}</span>
                     {h.price != null && <span className="ml-auto text-sm text-gray-500">{fmt(h.price)}원</span>}
                   </div>
                   <p className="text-base text-gray-800 truncate">{h.title}</p>
@@ -392,6 +425,7 @@ export default function HealthPage() {
             {mode === "add" || (mode === "edit" && selected) ? (
               <HealthForm
                 key={mode === "add" ? "add" : selected?.id}
+                isRef={isRef}
                 item={mode === "add" ? null : selected}
                 defaultMember={filter}
                 members={names}

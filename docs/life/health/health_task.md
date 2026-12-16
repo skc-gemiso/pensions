@@ -1,15 +1,16 @@
 # 건강 기록 — 기술 명세
 
-## DB 스키마 — `v033_add_health` (lib/auth-db.ts)
+## DB 스키마 — `v033_add_health` · `v034_health_ref` (lib/auth-db.ts)
 
 ```sql
 CREATE TABLE my_health (
   id           SERIAL PRIMARY KEY,
-  member_nm    TEXT NOT NULL,                     -- 대상 (HEALTH_MEMBERS 중 하나)
+  member_nm    TEXT NOT NULL,                     -- 대상 (HEALTH_MEMBERS 중 하나) | 'ref' 참고 자료
   title        TEXT NOT NULL,
-  health_date  DATE NOT NULL,
+  health_date  DATE,                              -- 참고 자료만 NULL
   card_item_id INT  REFERENCES my_cost_item(id),  -- 결제수단 (item_type1='4')
   price        INT,                               -- 원
+  place        TEXT,                              -- 구매처 (참고 자료만)
   content      TEXT,                              -- RichEditor HTML
   created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -25,6 +26,12 @@ CREATE TABLE my_health_file (
   created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ```
+
+- 참고 자료는 `my_shopping` 이 아니라 이 테이블에 저장한다 (쇼핑과 섞이지 않는다)
+- 구분 컬럼 없이 `member_nm = 'ref'` 로 참고 자료를 나타낸다 (`ref-member.ts` `REF_MEMBER`). 쇼핑 참고 자료의 `category = 'ref'` 와 같은 방식
+- `my_health_date_check` 가 건강 기록의 일자 누락을 막는다
+- 저장할 때 해당 없는 항목은 `NULL` 로 비운다 (참고 자료: 일자·결제수단 / 건강 기록: 구매처)
+- 첨부파일은 구분 없이 `my_health_file.health_id` 로 연결한다
 
 대상자는 이름 그대로 저장한다. `HEALTH_MEMBERS` 에서 이름을 바꾸거나 빼도 기존 기록은 남고,
 편집 화면에서도 원래 이름이 선택지로 유지된다.
@@ -43,7 +50,7 @@ CREATE TABLE my_health_file (
 | 함수 | 설명 |
 |------|------|
 | `getHealthMembers()` | 대상자 목록 |
-| `getHealthList()` | 전체 기록 (일자 내림차순). 대상자 필터는 화면에서 건다 |
+| `getHealthList()` | 건강 기록 + 참고 자료 전체. 참고 자료 구분과 대상자 필터는 화면에서 건다 |
 | `addHealth(data)` / `updateHealth(id, data)` | 추가 / 수정. 대상·제목·일자를 서버에서도 검증 |
 | `deleteHealth(id)` | Storage 파일 → 기록 순으로 삭제. Storage 삭제가 실패하면 기록도 남긴다 |
 | `getHealthFiles(healthId)` | 첨부파일 + 1시간짜리 Signed URL |
