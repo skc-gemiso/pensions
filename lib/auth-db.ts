@@ -835,6 +835,67 @@ async function _applyMigrations(): Promise<void> {
     await pool.query("INSERT INTO app_migrations (name) VALUES ('v034_health_ref')")
   }
 
+  // v035: 생활 > 보험·자동차 기록 테이블. category 가 'ref' 면 참고 자료다 (lib/life-record.ts)
+  const { rows: v035 } = await pool.query<{ name: string }>(
+    "SELECT name FROM app_migrations WHERE name = 'v035_add_insurance_car'"
+  )
+  if (v035.length === 0) {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS my_insurance (
+        id           SERIAL PRIMARY KEY,
+        category     TEXT NOT NULL,
+        title        TEXT NOT NULL,
+        record_date  DATE,
+        card_item_id INT  REFERENCES my_cost_item(id),
+        price        INT,
+        place        TEXT,
+        content      TEXT,
+        created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CHECK (category = 'ref' OR record_date IS NOT NULL)
+      )
+    `)
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS my_insurance_file (
+        id           SERIAL PRIMARY KEY,
+        insurance_id INT  NOT NULL REFERENCES my_insurance(id) ON DELETE CASCADE,
+        file_nm      TEXT NOT NULL,
+        storage_path TEXT NOT NULL,
+        mime_type    TEXT,
+        file_size    INT,
+        created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `)
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS my_car (
+        id           SERIAL PRIMARY KEY,
+        category     TEXT NOT NULL,
+        title        TEXT NOT NULL,
+        record_date  DATE,
+        card_item_id INT  REFERENCES my_cost_item(id),
+        price        INT,
+        place        TEXT,
+        car_nm       TEXT,
+        content      TEXT,
+        created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CHECK (category = 'ref' OR record_date IS NOT NULL)
+      )
+    `)
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS my_car_file (
+        id           SERIAL PRIMARY KEY,
+        car_id       INT  NOT NULL REFERENCES my_car(id) ON DELETE CASCADE,
+        file_nm      TEXT NOT NULL,
+        storage_path TEXT NOT NULL,
+        mime_type    TEXT,
+        file_size    INT,
+        created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `)
+    await pool.query("INSERT INTO app_migrations (name) VALUES ('v035_add_insurance_car')")
+  }
+
   // v032: 생활 > 건강·보험·자동차 메뉴 추가 (admin 전용)
   const { rows: v032 } = await pool.query<{ name: string }>(
     "SELECT name FROM app_migrations WHERE name = 'v032_add_life_menus'"

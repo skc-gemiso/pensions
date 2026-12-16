@@ -2,19 +2,20 @@
 
 ## DB 스키마
 
-### `my_shopping` — 구매 기록
+### `my_shopping` — 구매 목록 + 참고 자료
 
 ```sql
 CREATE TABLE my_shopping (
   id             SERIAL PRIMARY KEY,
-  category       TEXT NOT NULL,          -- 'domestic' | 'overseas' | 'phone' | 'laptop'
-  purchase_date  DATE NOT NULL,
-  product_nm     TEXT NOT NULL,
+  item_type      TEXT NOT NULL DEFAULT 'shopping',  -- 'shopping' 구매 목록 | 'ref' 참고 자료
+  category       TEXT NOT NULL,          -- 'domestic' | 'overseas' | 'phone' | 'laptop' | 'ref'
+  purchase_date  DATE,                   -- 참고 자료는 NULL
+  product_nm     TEXT NOT NULL,          -- 제품명 / 참고 자료는 제목
   card_item_id   INT  REFERENCES my_cost_item(id),  -- 신용카드 항목 (my_cost_item item_type1='4')
   original_price INT,                    -- 제품가격 (원가)
   purchase_price INT,                    -- 구입가격 (실제 결제액)
   purchase_place TEXT,                   -- 구매처
-  content        TEXT,                   -- 내용 (여러 줄)
+  content        TEXT,                   -- 내용 (RichEditor HTML)
   created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -22,36 +23,23 @@ CREATE TABLE my_shopping (
 
 ### 참고 자료 — 별도 테이블이 아니다
 
-참고 자료는 `my_shopping` 의 `item_type = 'ref'` 행이다. `my_shopping_ref` 테이블은 없다.
+참고 자료는 `my_shopping` 의 `item_type = 'ref'` 행이다. `my_shopping_ref` 테이블은 v020 에서 통합하며 삭제했다.
 
 | `my_shopping` 컬럼 | 참고 자료에서의 뜻 |
 |--------------------|-------------------|
-| `item_type` | 항상 `'ref'` |
-| `category` | **구분** — 어느 메뉴의 글인지 (아래) |
+| `item_type` · `category` | 둘 다 항상 `'ref'` |
 | `product_nm` | 제목 |
-| `content` | 내용 (RichEditor HTML) |
+| `purchase_place` · `original_price` | 구매처 · 제품가격 |
+| `content` | 내용 |
 | `created_at` | 등록일 |
-| `purchase_place` · `original_price` | 쇼핑 참고 자료만 씀 (구매처·제품가격) |
 | 나머지 | `NULL` |
 
-#### `category` = 구분 (`app/shopping/ref-groups.ts`)
+**지금은 쇼핑만 쓴다.** 예전에는 주식 투자 「투자 이력」이 `category = 'stock'` 으로 함께 썼지만
+2026-10 에 전용 테이블 `my_history` 로 분리됐다. 건강·보험·자동차의 참고 자료도 각자 테이블에 저장한다
+([life_record_task.md](../life/life_record_task.md)).
 
-`item_type='ref'` 행을 여러 메뉴가 나눠 쓴다. 어느 메뉴 것인지는 `category` 가 가른다.
-**화면에서 고르는 값이 아니라 호출하는 메뉴가 정한다.**
-
-| 값 | 표시명 | 쓰는 화면 |
-|----|--------|-----------|
-| `ref` | 참고 자료 | `/shopping` 참고 자료 탭 |
-| `stock` | 주식 투자 | `/assets/stock` 투자 이력 탭 |
-
-```typescript
-export const REF_GROUPS = { ref: "참고 자료", stock: "주식 투자" } as const
-export type RefGroup = keyof typeof REF_GROUPS
-```
-
-- 구 참고 자료 행은 `category` 가 전부 `'ref'` 로 고정돼 있어 **마이그레이션 없이** 그대로 구분값이 됐다
-- 메뉴가 늘면 `REF_GROUPS` 에 한 줄 더하고 그 화면에서 `getRefList(그룹)` 을 부른다
-- `actions.ts` 는 `"use server"` 라 async 함수만 export 할 수 있어 이 상수는 별도 모듈에 둔다
+`category` 구분값은 `app/shopping/ref-groups.ts` 의 `REF_GROUPS` 에 있고 지금은 `ref` 하나다.
+`actions.ts` 는 `"use server"` 라 async 함수만 export 할 수 있어 별도 모듈에 둔다.
 
 ### `my_shopping_file` — 첨부파일 (구매/참고 공용)
 
@@ -59,7 +47,7 @@ export type RefGroup = keyof typeof REF_GROUPS
 CREATE TABLE my_shopping_file (
   id            SERIAL PRIMARY KEY,
   ref_type      TEXT NOT NULL,   -- 'shopping' | 'ref'
-  ref_id        INT  NOT NULL,   -- my_shopping.id 또는 my_shopping_ref.id
+  ref_id        INT  NOT NULL,   -- my_shopping.id (FK 없음)
   file_nm       TEXT NOT NULL,   -- 원본 파일명
   storage_path  TEXT NOT NULL,   -- Supabase Storage 경로 (버킷 내 상대 경로)
   mime_type     TEXT,
@@ -72,13 +60,14 @@ CREATE TABLE my_shopping_file (
 
 ## 카테고리 코드
 
-| 코드 | 구매 목록 표시명 | 참고 자료 표시명 |
-|------|-----------------|-----------------|
-| `domestic` | 국내 | 국내 |
-| `overseas` | 국외 | 국외 |
-| `phone` | 휴대폰 | 휴대폰 |
-| `laptop` | 노트북 | 노트북 |
-| `etc` | — | 기타 |
+구매 목록에만 쓴다. 참고 자료는 `'ref'` 고정이다.
+
+| 코드 | 표시명 |
+|------|--------|
+| `domestic` | 국내 |
+| `overseas` | 국외 |
+| `phone` | 휴대폰 |
+| `laptop` | 노트북 |
 
 ---
 
@@ -123,7 +112,7 @@ Signed URL 은 조회 시점에 1시간짜리로 새로 발급된다.
 - Supabase Storage `shopping` 버킷에 업로드
 - `storage_path`: `{refType}/{refId}/{uuid}.{ext}`
 - `my_shopping_file` 레코드 INSERT
-- 응답: `{ fileId, storage_path, public_url }`
+- 응답: `{ fileId, storage_path }`
 
 ---
 
@@ -159,24 +148,15 @@ Signed URL 은 조회 시점에 1시간짜리로 새로 발급된다.
 ```typescript
 export type Shopping = {
   id: number
+  item_type: string
   category: string
-  purchase_date: string   // 'YYYY-MM-DD'
+  purchase_date: string | null  // 'YYYY-MM-DD', 참고 자료는 null
   product_nm: string
   card_item_id: number | null
   card_item_nm: string | null  // JOIN
   original_price: number | null
   purchase_price: number | null
   purchase_place: string | null
-  content: string | null
-  created_at: string
-  updated_at: string
-}
-
-export type ShoppingRef = {
-  id: number
-  category: string
-  title: string
-  url: string | null
   content: string | null
   created_at: string
   updated_at: string
@@ -191,7 +171,7 @@ export type ShoppingFile = {
   mime_type: string | null
   file_size: number | null
   created_at: string
-  signed_url?: string   // 조회 시 동적 생성
+  signed_url: string    // 조회 시 동적 생성
 }
 
 export type CardItem = {
@@ -205,3 +185,4 @@ export type CardItem = {
 ## 마이그레이션
 
 `lib/auth-db.ts` v019: `my_shopping`, `my_shopping_ref`, `my_shopping_file` 테이블 생성
+`lib/auth-db.ts` v020: 참고 자료를 `my_shopping` 으로 통합 (`item_type` 추가, `my_shopping_ref` 삭제)

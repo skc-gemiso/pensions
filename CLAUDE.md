@@ -13,7 +13,10 @@
 | `app/pension/ret/**` | `docs/pension/ret/ret_project.md`, `docs/pension/ret/ret_task.md` |
 | `app/pension/per/**` | `docs/pension/per/per_project.md`, `docs/pension/per/per_task.md` |
 | `app/pension/my/**` | `docs/pension/my/my_project.md`, `docs/pension/my/my_task.md` |
-| `app/life/health/**`, `app/api/health/**` | `docs/life/health/health_project.md`, `docs/life/health/health_task.md` |
+| `app/life/health/**` | `docs/life/health/health_project.md`, `docs/life/health/health_task.md` |
+| `app/life/insurance/**` | `docs/life/insurance/insurance_project.md`, `docs/life/insurance/insurance_task.md` |
+| `app/life/car/**` | `docs/life/car/car_project.md`, `docs/life/car/car_task.md` |
+| `app/life/RecordBoard.tsx`, `app/life/record-actions.ts`, `lib/life-record.ts`, `app/api/life/**` | `docs/life/life_record_task.md` |
 | `app/sim/**` | `docs/sim/sim_project.md`, `docs/sim/sim_task.md` |
 | `app/magic/**` | `docs/magic/magic_project.md`, `docs/magic/magic_task.md` |
 | `app/invest/etf/**` | `docs/invest/etf/etf_project.md`, `docs/invest/etf/etf_task.md` |

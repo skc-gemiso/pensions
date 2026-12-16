@@ -4,6 +4,12 @@
 
 ## 2026-12-16
 
+### 보험·자동차 기록 화면 — v035
+- `/life/insurance`·`/life/car` 에 기록 + 참고 자료 추가. 테이블 `my_insurance`·`my_car` (각각 `_file` 포함)
+- 건강·보험·자동차의 화면·서버 액션·업로드 API 를 하나로 공용화 (`app/life/RecordBoard.tsx`, `lib/life-record.ts`)
+- 건강 새 기록의 대상자·결제수단 기본값 추가 (`HEALTH_DEFAULT_MEMBER`·`HEALTH_DEFAULT_CARD`)
+- 쇼핑 기술 문서에서 주식 투자가 `my_shopping` 을 쓴다는 오래된 설명 등을 실제에 맞게 정정
+
 ### 건강 참고 자료 — v034
 - `/life/health` 에 쇼핑과 같은 형태의 참고 자료 탭 추가 (제목·구매처·가격·내용·첨부파일)
 - `my_health` 의 대상자에 `'ref'` 를 넣어 구분하고, 구매처(`place`) 컬럼 추가. `my_shopping` 과는 섞이지 않는다

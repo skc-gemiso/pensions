@@ -37,8 +37,8 @@ ETF 기반 장기 투자 시뮬레이션을 통해 퇴직 후 자산·배당 계
 ├── /life/power                  전기요금 관리
 ├── /shopping                    쇼핑 (구매 목록 + 참고 자료)
 ├── /life/health                 건강 기록 (대상자별 진료·비용·첨부파일)
-├── /life/insurance              보험 (준비 중)
-└── /life/car                    자동차 (준비 중)
+├── /life/insurance              보험 기록 (상품별 기록·비용·첨부파일)
+└── /life/car                    자동차 기록 (정비·보험·검사·주유)
 /login                           로그인
 /register                        회원가입
 ```
@@ -283,9 +283,23 @@ ETF 기반 장기 투자 시뮬레이션을 통해 퇴직 후 자산·배당 계
 | 참고 자료 | 상단 토글로 전환. 제목·구매처·가격·내용·첨부파일 |
 | 첨부파일 | 비공개 저장 (Signed URL). 본문에 붙여넣은 이미지도 첨부파일로 추가 |
 
-- 참고 파일: [app/life/health/page.tsx](../app/life/health/page.tsx), [app/life/health/actions.ts](../app/life/health/actions.ts), [app/api/health/upload/route.ts](../app/api/health/upload/route.ts)
+- 참고 파일: [app/life/RecordBoard.tsx](../app/life/RecordBoard.tsx), [app/life/record-actions.ts](../app/life/record-actions.ts), [lib/life-record.ts](../lib/life-record.ts) (보험·자동차와 공용)
 - DB 마이그레이션: `v033_add_health`, `v034_health_ref` (lib/auth-db.ts)
-- 상세 문서: [life/health/health_project.md](life/health/health_project.md), [life/health/health_task.md](life/health/health_task.md)
+- 상세 문서: [life/health/health_project.md](life/health/health_project.md), [life/health/health_task.md](life/health/health_task.md), [life/life_record_task.md](life/life_record_task.md)
+
+---
+
+### 보험 기록 (`/life/insurance`) · 자동차 기록 (`/life/car`)
+
+건강과 같은 화면이다 (기록 + 참고 자료, 구분 필터, 비공개 첨부파일). 테이블은 `my_insurance`·`my_car` 로 따로 둔다.
+
+| 메뉴 | 구분 | 추가 항목 |
+|------|------|-----------|
+| 보험 | 환경 변수 `INSURANCE_CATEGORIES` | |
+| 자동차 | 정비 이력 / 보험·검사 / 주유비 | 차량 (기본값 `CAR_NAME`) |
+
+- DB 마이그레이션: `v035_add_insurance_car` (lib/auth-db.ts)
+- 상세 문서: [life/insurance/insurance_project.md](life/insurance/insurance_project.md), [life/car/car_project.md](life/car/car_project.md)
 
 ---
 

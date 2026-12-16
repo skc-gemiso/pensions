@@ -44,7 +44,7 @@ pensions/
 │   │   └── stock/
 │   │       ├── page.tsx                  주식 투자 (포트폴리오·차트·거래내역)
 │   │       └── actions.ts               주식 CRUD + 네이버 주가 수집 Server Actions
-│   │   ├── health/upload/route.ts        건강 첨부파일 업로드 (Supabase Storage, 비공개)
+│   │   ├── life/upload/route.ts          건강·보험·자동차 첨부파일 업로드 (Supabase Storage, 비공개)
 │   │   └── shopping/
 │   │       ├── upload/route.ts            첨부파일 업로드 (Supabase Storage)
 │   │       └── content-image/route.ts     본문 인라인 이미지 업로드
@@ -75,12 +75,11 @@ pensions/
 │   │   ├── power/
 │   │   │   ├── page.tsx                  전기요금 관리 (청구·일별 사용량·요금표)
 │   │   │   └── actions.ts               전기요금 Server Actions
-│   │   ├── health/
-│   │   │   ├── page.tsx                  건강 기록
-│   │   │   ├── file-limit.ts             첨부파일 크기 제한 (화면·서버 공용)
-│   │   │   └── actions.ts               건강 기록 Server Actions
-│   │   ├── insurance/page.tsx            보험 (준비 중)
-│   │   └── car/page.tsx                  자동차 (준비 중)
+│   │   ├── RecordBoard.tsx               건강·보험·자동차 공용 화면
+│   │   ├── record-actions.ts            건강·보험·자동차 공용 Server Actions
+│   │   ├── health/page.tsx               건강 기록
+│   │   ├── insurance/page.tsx            보험 기록
+│   │   └── car/page.tsx                  자동차 기록
 │   ├── shopping/
 │   │   ├── page.tsx                      쇼핑 관리 (구매·참고자료·첨부파일)
 │   │   └── actions.ts                   쇼핑 CRUD + Signed URL 발급
@@ -92,19 +91,20 @@ pensions/
 ├── components/
 │   ├── AppLayout.tsx                     공통 사이드바 레이아웃
 │   ├── HelpModal.tsx                     공용 도움말 모달 (파란 ! 아이콘 + 탭) — H/Box/ColTable 프리미티브 포함
-│   ├── RichEditor.tsx                    쇼핑·투자 이력·건강 본문 리치 에디터 (TipTap)
+│   ├── RichEditor.tsx                    쇼핑·투자 이력·생활 기록 본문 리치 에디터 (TipTap)
 │   └── Providers.tsx                    세션 Provider
 ├── lib/
 │   ├── auth-db.ts                        인증 DB + 스키마 마이그레이션 (v001~v031, v027·v028 철회)
 │   ├── pension-db.ts                    Supabase DB Pool 싱글턴 (전 화면 공용)
 │   ├── guard.ts                          접근 통제 — requireUser / requireAdmin / guardApi
-│   ├── settings.ts                       환경 변수로 관리하는 개인 설정 (PROFILE_* / PENSION_PER_* / PENSION_RET_* / HEALTH_MEMBERS)
+│   ├── settings.ts                       환경 변수로 관리하는 개인 설정 (PROFILE_* / PENSION_PER_* / PENSION_RET_* / HEALTH_* / INSURANCE_CATEGORIES / CAR_NAME)
 │   ├── profile.ts                        정년일 계산 등 개인 정보 헬퍼 (calcRetireDate / ageOn / ageInYm / ymAtAge / toIsoDate)
 │   ├── pension-per-calc.ts               개인연금 월 단위 복리 시뮬레이션 (적립·거치·수령)
 │   ├── pension-ret-calc.ts               퇴직연금 계산 (퇴직소득세·시점별 퇴직금·재투자 평가액·중도인출 시나리오)
 │   ├── pension-nat-calc.ts               국민연금 조기수령 시나리오 (감액·적립식 재투자)
 │   ├── etf-collector.ts                  ETF Python 수집기 기동·상태 관리
 │   ├── usa-collector.ts                  미국 지표·환율 수집기 기동·상태 관리
+│   ├── life-record.ts                    건강·보험·자동차 공용 정의 (테이블·표시명·타입)
 │   ├── supabase-storage.ts               Supabase Storage 업로드·Signed URL·삭제
 │   ├── card-crypto.ts                    카드 민감정보 AES-256-GCM 암/복호화
 │   ├── power-calc.ts                     전기요금 계산 (계절 안분 일할계산·누진·복지할인)
@@ -440,6 +440,9 @@ CREATE TABLE IF NOT EXISTS t_stock_amt (
 | `PENSION_NAT_EARLY_YEARS` | 국민연금 조기수령 연수 `1`~`5` | **비우면 `/pension/my` 참고 카드가 사라진다** · 1년당 6% 평생 감액 |
 | `PENSION_NAT_INVEST_UNTIL_AGE` | 조기수령분 ETF 적립 종료 나이 | 기본 `65` · 이 나이부터 연금을 생활비로 |
 | `HEALTH_MEMBERS` | 건강 기록 대상자 이름 (쉼표 구분) | 기본값 없음 · 비우면 화면에 설정 안내 · **공개 저장소라 이름을 코드·문서에 적지 않는다** |
+| `HEALTH_DEFAULT_MEMBER` / `HEALTH_DEFAULT_CARD` | 건강 새 기록의 대상자·결제수단(카드명 일부) 기본값 | 비우면 선택 안 된 상태로 시작 |
+| `INSURANCE_CATEGORIES` | 보험 구분 (쉼표 구분) | 기본값 없음 · 비우면 화면에 설정 안내 · 가족 이름이 들어 있어 위와 같이 코드에 적지 않는다 |
+| `CAR_NAME` | 자동차 새 기록의 차량 기본값 | 비우면 빈칸 |
 
 ### 개인 설정을 DB 가 아니라 환경 변수로 두는 이유
 
@@ -552,13 +555,13 @@ Vercel 프로젝트 Settings > Environment Variables 에 아래 변수 등록:
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | 구글 로그인 |
 | `PENSION_SIM_DB_*` | Supabase DB 연결 |
 | `CRON_SECRET` | Cron 인증 시크릿 |
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | 쇼핑·건강 첨부파일 Storage |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | 쇼핑·생활 기록 첨부파일 Storage |
 | `CARD_ENC_KEY` | 카드 민감정보 암호화 키 — 로컬 `config/.env`와 **동일한 값**을 등록해야 기존 데이터 복호화 가능 |
 | `PROFILE_*` | 생년월일·입사일·정년. 누락 시 `lib/settings.ts` 기본값으로 동작하므로 **틀린 값이 조용히 표시된다** |
 | `PENSION_PER_*` | 개인연금 수령 나이·월 적립액·재원 계좌/종목. 위와 같음 |
 | `PENSION_RET_*` | 퇴직금 산정 기준(급여명세서 지급액·연 상여금·인상액·인상월·명세서 연월) + 중도인출 시나리오 기준일. 위와 같음 |
 | `PENSION_NAT_*` | 국민연금 조기수령 참고 시나리오. 누락되면 카드가 표시되지 않는다 |
-| `HEALTH_MEMBERS` | 건강 기록 대상자. 누락되면 화면에 설정 안내가 나온다 |
+| `HEALTH_*` / `INSURANCE_CATEGORIES` / `CAR_NAME` | 생활 기록의 구분 목록·기본값. 목록이 누락되면 화면에 설정 안내가 나온다 |
 
 ---
 

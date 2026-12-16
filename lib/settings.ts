@@ -192,12 +192,33 @@ export function accumSettingsFromEnv(): AccumSettings {
   }
 }
 
+function list(key: string): string[] {
+  return str(key, "").split(",").map((s) => s.trim()).filter(Boolean)
+}
+
 /**
- * 건강 기록 대상자 — 저장소가 공개라 이름을 코드에 적지 않는다.
+ * 생활 > 건강·보험·자동차 — 저장소가 공개라 가족 이름·차량 정보를 코드에 적지 않는다.
  *
- * HEALTH_MEMBERS  이름을 쉼표로 구분. 적은 순서대로 화면에 나온다.
- *                 비어 있으면 기본값 없이 화면에 설정 안내를 띄운다.
+ * HEALTH_MEMBERS        건강 대상자 (쉼표 구분)
+ * HEALTH_DEFAULT_MEMBER 건강 새 기록의 대상자 기본값
+ * HEALTH_DEFAULT_CARD   건강 새 기록의 결제수단 기본값 (카드명 일부)
+ * INSURANCE_CATEGORIES  보험 구분 (쉼표 구분)
+ * CAR_NAME              자동차 새 기록의 차량 기본값
+ *
+ * 목록은 적은 순서대로 화면에 나온다. 비어 있으면 기본값 없이 화면에 설정 안내를 띄운다.
  */
 export function healthMembersFromEnv(): string[] {
-  return str("HEALTH_MEMBERS", "").split(",").map((s) => s.trim()).filter(Boolean)
+  return list("HEALTH_MEMBERS")
+}
+
+export function healthDefaultsFromEnv(): { default_group: string; default_card_nm: string } {
+  return { default_group: str("HEALTH_DEFAULT_MEMBER", ""), default_card_nm: str("HEALTH_DEFAULT_CARD", "") }
+}
+
+export function insuranceCategoriesFromEnv(): string[] {
+  return list("INSURANCE_CATEGORIES")
+}
+
+export function carNameFromEnv(): string {
+  return str("CAR_NAME", "")
 }
