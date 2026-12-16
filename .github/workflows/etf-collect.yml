@@ -27,7 +27,11 @@ jobs:
         run: pip install -r collector/etf/requirements.txt
 
       - name: Install Playwright Chromium
-        run: playwright install chromium --with-deps
+        # 러너에 기본 등록된 Microsoft 저장소는 chromium 설치에 쓰이지 않는데, 가끔 403 을 돌려주면
+        # apt-get update 전체가 실패한다. 목록에서 빼고 설치한다
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          playwright install chromium --with-deps
 
       - name: Run ETF collector
         env:

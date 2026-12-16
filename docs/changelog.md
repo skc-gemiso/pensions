@@ -4,6 +4,10 @@
 
 ## 2026-12-16
 
+### ETF 수집 워크플로 — Microsoft 저장소 403 대응
+- 러너에 기본 등록된 `packages.microsoft.com` 이 403 을 돌려주면 `playwright install chromium --with-deps` 가 실패
+- 크롬 설치에 쓰이지 않는 저장소라, `.github/workflows/etf-collect.yml` 에서 설치 전에 목록에서 제거
+
 ### 본문 편집기 줄바꿈·들여쓰기 (쇼핑·투자 이력·건강·보험·자동차)
 - 저장한 본문에서 빈 줄과 연속 공백이 사라져 보이던 문제 수정. 데이터에는 남아 있어 기존 글도 그대로 복구된다
 - 들여쓰기 추가 — Tab / Shift+Tab 또는 툴바 버튼, 최대 8단계
