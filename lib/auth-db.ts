@@ -785,6 +785,27 @@ async function _applyMigrations(): Promise<void> {
   // → lib/settings.ts. 두 테이블은 수동으로 DROP 했고 마이그레이션도 제거했다.
   // app_migrations 에 남은 v027/v028 기록은 재실행을 막을 뿐이라 그대로 둔다.
 
+  // v032: 생활 > 건강·보험·자동차 메뉴 추가 (admin 전용)
+  const { rows: v032 } = await pool.query<{ name: string }>(
+    "SELECT name FROM app_migrations WHERE name = 'v032_add_life_menus'"
+  )
+  if (v032.length === 0) {
+    // 생활 하위: 생활비(10) · 전기요금(15) · 쇼핑(20) 다음
+    await pool.query(`
+      INSERT INTO app_menus (id, label, href, parent_id, sort_order) VALUES
+        ('life-health',    '건강',   '/life/health',    'life', 30),
+        ('life-insurance', '보험',   '/life/insurance', 'life', 40),
+        ('life-car',       '자동차', '/life/car',       'life', 50)
+      ON CONFLICT (id) DO NOTHING
+    `)
+    await pool.query(`
+      INSERT INTO app_role_menus (role, menu_id)
+      SELECT 'admin', unnest(ARRAY['life-health','life-insurance','life-car']::text[])
+      ON CONFLICT DO NOTHING
+    `)
+    await pool.query("INSERT INTO app_migrations (name) VALUES ('v032_add_life_menus')")
+  }
+
   // v031: 투자 > 장암2구역 투자 현황 메뉴 추가 (admin 전용)
   const { rows: v031 } = await pool.query<{ name: string }>(
     "SELECT name FROM app_migrations WHERE name = 'v031_add_jangam2_menu'"

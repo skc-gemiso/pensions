@@ -34,7 +34,11 @@ ETF 기반 장기 투자 시뮬레이션을 통해 퇴직 후 자산·배당 계
 └── /invest/jangam2                      장암2구역 투자 현황 (data/jangam2.md 기반, 읽기 전용)
 /life                            생활 (→ /life/cost 리다이렉트)
 ├── /life/cost                   생활비 관리 (가계부)
-└── /shopping                    쇼핑 (구매 목록 + 참고 자료)
+├── /life/power                  전기요금 관리
+├── /shopping                    쇼핑 (구매 목록 + 참고 자료)
+├── /life/health                 건강 (준비 중)
+├── /life/insurance              보험 (준비 중)
+└── /life/car                    자동차 (준비 중)
 /login                           로그인
 /register                        회원가입
 ```

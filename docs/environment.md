@@ -71,9 +71,12 @@ pensions/
 │   │   ├── cost/
 │   │   │   ├── page.tsx                  생활비 관리
 │   │   │   └── actions.ts               생활비·카드 마스터 Server Actions
-│   │   └── power/
-│   │       ├── page.tsx                  전기요금 관리 (청구·일별 사용량·요금표)
-│   │       └── actions.ts               전기요금 Server Actions
+│   │   ├── power/
+│   │   │   ├── page.tsx                  전기요금 관리 (청구·일별 사용량·요금표)
+│   │   │   └── actions.ts               전기요금 Server Actions
+│   │   ├── health/page.tsx               건강 (준비 중)
+│   │   ├── insurance/page.tsx            보험 (준비 중)
+│   │   └── car/page.tsx                  자동차 (준비 중)
 │   ├── shopping/
 │   │   ├── page.tsx                      쇼핑 관리 (구매·참고자료·첨부파일)
 │   │   └── actions.ts                   쇼핑 CRUD + Signed URL 발급
