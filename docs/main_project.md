@@ -36,7 +36,7 @@ ETF 기반 장기 투자 시뮬레이션을 통해 퇴직 후 자산·배당 계
 ├── /life/cost                   생활비 관리 (가계부)
 ├── /life/power                  전기요금 관리
 ├── /shopping                    쇼핑 (구매 목록 + 참고 자료)
-├── /life/health                 건강 (준비 중)
+├── /life/health                 건강 기록 (대상자별 진료·비용·첨부파일)
 ├── /life/insurance              보험 (준비 중)
 └── /life/car                    자동차 (준비 중)
 /login                           로그인
@@ -271,6 +271,20 @@ ETF 기반 장기 투자 시뮬레이션을 통해 퇴직 후 자산·배당 계
 - 참고 파일: [app/life/power/page.tsx](../app/life/power/page.tsx), [app/life/power/actions.ts](../app/life/power/actions.ts), [lib/power-calc.ts](../lib/power-calc.ts)
 - DB 마이그레이션: `v023_add_power` (lib/auth-db.ts)
 - 상세 문서: [life/power/power_project.md](life/power/power_project.md), [life/power/power_task.md](life/power/power_task.md)
+
+---
+
+### 건강 기록 (`/life/health`)
+
+| 기능 | 설명 |
+|------|------|
+| 대상자 필터 | 환경 변수 `HEALTH_MEMBERS` 의 가족별로 조회 |
+| 기록 관리 | 제목·일자·결제수단·가격·내용 추가/편집/삭제 |
+| 첨부파일 | 비공개 저장 (Signed URL). 본문에 붙여넣은 이미지도 첨부파일로 추가 |
+
+- 참고 파일: [app/life/health/page.tsx](../app/life/health/page.tsx), [app/life/health/actions.ts](../app/life/health/actions.ts), [app/api/health/upload/route.ts](../app/api/health/upload/route.ts)
+- DB 마이그레이션: `v033_add_health` (lib/auth-db.ts)
+- 상세 문서: [life/health/health_project.md](life/health/health_project.md), [life/health/health_task.md](life/health/health_task.md)
 
 ---
 

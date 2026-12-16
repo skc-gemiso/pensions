@@ -1098,9 +1098,11 @@ function ManageRow({ item, onEdit, onUpdated }: ManageRowProps) {
       <td className="px-2 py-1.5 text-center">
         <button
           onClick={handleDelete}
-          disabled={item.shopping_cnt > 0}
+          disabled={item.shopping_cnt > 0 || item.health_cnt > 0}
           title={item.shopping_cnt > 0
             ? `쇼핑 구매 내역 ${item.shopping_cnt}건이 참조 중이라 삭제할 수 없습니다`
+            : item.health_cnt > 0
+            ? `건강 기록 ${item.health_cnt}건이 참조 중이라 삭제할 수 없습니다`
             : item.info_cnt > 0
               ? `월별 실적 ${item.info_cnt}건도 함께 삭제됩니다`
               : "삭제"}

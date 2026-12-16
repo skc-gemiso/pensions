@@ -191,3 +191,13 @@ export function accumSettingsFromEnv(): AccumSettings {
     alert_days:      int("ACCUM_ALERT_DAYS", 5),
   }
 }
+
+/**
+ * 건강 기록 대상자 — 저장소가 공개라 이름을 코드에 적지 않는다.
+ *
+ * HEALTH_MEMBERS  이름을 쉼표로 구분. 적은 순서대로 화면에 나온다.
+ *                 비어 있으면 기본값 없이 화면에 설정 안내를 띄운다.
+ */
+export function healthMembersFromEnv(): string[] {
+  return str("HEALTH_MEMBERS", "").split(",").map((s) => s.trim()).filter(Boolean)
+}

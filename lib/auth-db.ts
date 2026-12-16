@@ -785,6 +785,38 @@ async function _applyMigrations(): Promise<void> {
   // → lib/settings.ts. 두 테이블은 수동으로 DROP 했고 마이그레이션도 제거했다.
   // app_migrations 에 남은 v027/v028 기록은 재실행을 막을 뿐이라 그대로 둔다.
 
+  // v033: 생활 > 건강 기록 테이블
+  const { rows: v033 } = await pool.query<{ name: string }>(
+    "SELECT name FROM app_migrations WHERE name = 'v033_add_health'"
+  )
+  if (v033.length === 0) {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS my_health (
+        id           SERIAL PRIMARY KEY,
+        member_nm    TEXT NOT NULL,
+        title        TEXT NOT NULL,
+        health_date  DATE NOT NULL,
+        card_item_id INT  REFERENCES my_cost_item(id),
+        price        INT,
+        content      TEXT,
+        created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `)
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS my_health_file (
+        id           SERIAL PRIMARY KEY,
+        health_id    INT  NOT NULL REFERENCES my_health(id) ON DELETE CASCADE,
+        file_nm      TEXT NOT NULL,
+        storage_path TEXT NOT NULL,
+        mime_type    TEXT,
+        file_size    INT,
+        created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `)
+    await pool.query("INSERT INTO app_migrations (name) VALUES ('v033_add_health')")
+  }
+
   // v032: 생활 > 건강·보험·자동차 메뉴 추가 (admin 전용)
   const { rows: v032 } = await pool.query<{ name: string }>(
     "SELECT name FROM app_migrations WHERE name = 'v032_add_life_menus'"

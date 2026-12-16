@@ -203,7 +203,7 @@ v016은 `my_cost_info.item_id INT NOT NULL REFERENCES my_cost_item(id)` 로 정�
 3. `DELETE FROM my_cost_item WHERE id = $1`
 
 `getAllCostItems` 는 삭제 확인창에 쓸 의존 건수를 함께 돌려준다 —
-`info_cnt`, `first_ym`, `last_ym`, `shopping_cnt` (모두 파생값이라 새 이름 사용).
+`info_cnt`, `first_ym`, `last_ym`, `shopping_cnt`, `health_cnt` (모두 파생값이라 새 이름 사용).
 
 ### 카드 마스터 액션 (v021 추가)
 

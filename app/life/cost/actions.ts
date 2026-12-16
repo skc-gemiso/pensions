@@ -25,6 +25,7 @@ export type ManagedCostItem = CostItem & {
   first_ym: string | null
   last_ym: string | null
   shopping_cnt: number
+  health_cnt: number
 }
 
 /** my_card 상세 — 암호문(card_no·cvc·limit_ym)은 클라이언트로 내리지 않는다 */
@@ -235,7 +236,8 @@ export async function getAllCostItems(): Promise<ManagedCostItem[]> {
       (SELECT COUNT(*)::int FROM my_cost_info c WHERE c.item_id = i.id) AS info_cnt,
       (SELECT MIN(c.yyyymm)  FROM my_cost_info c WHERE c.item_id = i.id) AS first_ym,
       (SELECT MAX(c.yyyymm)  FROM my_cost_info c WHERE c.item_id = i.id) AS last_ym,
-      (SELECT COUNT(*)::int FROM my_shopping s WHERE s.card_item_id = i.id) AS shopping_cnt
+      (SELECT COUNT(*)::int FROM my_shopping s WHERE s.card_item_id = i.id) AS shopping_cnt,
+      (SELECT COUNT(*)::int FROM my_health h WHERE h.card_item_id = i.id) AS health_cnt
     FROM my_cost_item i
     LEFT JOIN my_card cd ON cd.id = i.card_id
     ORDER BY
@@ -334,13 +336,18 @@ export async function deleteCostItem(id: number): Promise<void> {
   try {
     await client.query("BEGIN")
 
-    const { rows } = await client.query<{ shopping_cnt: number }>(
-      `SELECT COUNT(*)::int AS shopping_cnt FROM my_shopping WHERE card_item_id = $1`,
+    const { rows } = await client.query<{ shopping_cnt: number; health_cnt: number }>(
+      `SELECT (SELECT COUNT(*)::int FROM my_shopping WHERE card_item_id = $1) AS shopping_cnt,
+              (SELECT COUNT(*)::int FROM my_health   WHERE card_item_id = $1) AS health_cnt`,
       [id]
     )
     const shoppingCnt = rows[0]?.shopping_cnt ?? 0
     if (shoppingCnt > 0) {
       throw new Error(`쇼핑 구매 내역 ${shoppingCnt}건이 이 항목을 결제수단으로 참조하고 있어 삭제할 수 없습니다.`)
+    }
+    const healthCnt = rows[0]?.health_cnt ?? 0
+    if (healthCnt > 0) {
+      throw new Error(`건강 기록 ${healthCnt}건이 이 항목을 결제수단으로 참조하고 있어 삭제할 수 없습니다.`)
     }
 
     await client.query(`DELETE FROM my_cost_info WHERE item_id = $1`, [id])
