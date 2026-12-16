@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/guard"
 import { deleteFile, getSignedUrl } from "@/lib/supabase-storage"
 import { carNameFromEnv, healthDefaultsFromEnv, healthMembersFromEnv, insuranceCategoriesFromEnv } from "@/lib/settings"
 import {
-  CAR_CATEGORIES, LIFE_SPECS, REF_GROUP, isLifeKind,
+  CAR_CATEGORIES, CONTENT_IMAGE_PATH, LIFE_SPECS, REF_GROUP, isLifeKind,
   type LifeFile, type LifeInput, type LifeKind, type LifeOptions, type LifeRecord,
 } from "@/lib/life-record"
 
@@ -14,6 +14,34 @@ async function guardSpec(kind: LifeKind) {
   await requireAdmin()
   if (!isLifeKind(kind)) throw new Error("알 수 없는 기록 종류입니다")
   return LIFE_SPECS[kind]
+}
+
+async function getContent(table: string, id: number): Promise<string> {
+  const { rows } = await getPensionPool().query<{ content: string | null }>(
+    `SELECT content FROM ${table} WHERE id = $1`,
+    [id]
+  )
+  return rows[0]?.content ?? ""
+}
+
+/**
+ * 저장·삭제 뒤 더는 쓰이지 않는 본문 이미지를 지운다.
+ * 본문을 복사해 다른 기록에 붙여넣었을 수 있어 세 메뉴 어디에도 없을 때만 지운다.
+ * 기록은 이미 처리된 뒤라 실패해도 파일만 남을 뿐이므로 오류로 올리지 않는다.
+ */
+async function deleteUnusedImages(oldContent: string) {
+  const paths = new Set(oldContent.match(new RegExp(CONTENT_IMAGE_PATH, "g")) ?? [])
+  const used = Object.values(LIFE_SPECS)
+    .map(({ table }) => `EXISTS (SELECT 1 FROM ${table} WHERE POSITION($1 IN content) > 0)`)
+    .join(" OR ")
+  for (const path of paths) {
+    try {
+      const { rows } = await getPensionPool().query<{ used: boolean }>(`SELECT (${used}) AS used`, [path])
+      if (!rows[0].used) await deleteFile(path)
+    } catch (e) {
+      console.error("[생활 기록] 본문 이미지 정리 실패:", e)
+    }
+  }
 }
 
 export async function getLifeOptions(kind: LifeKind): Promise<LifeOptions> {
@@ -76,11 +104,13 @@ export async function addLifeRecord(kind: LifeKind, data: LifeInput): Promise<nu
 export async function updateLifeRecord(kind: LifeKind, id: number, data: LifeInput): Promise<void> {
   const { table } = await guardSpec(kind)
   const columns = toColumns(kind, data)
+  const oldContent = await getContent(table, id)
 
   await getPensionPool().query(
     `UPDATE ${table} SET ${columns.map(([c], i) => `${c} = $${i + 2}`).join(", ")}, updated_at = NOW() WHERE id = $1`,
     [id, ...columns.map(([, v]) => v)]
   )
+  await deleteUnusedImages(oldContent)
 }
 
 /** 첨부파일을 Storage 에서 먼저 지운다. 실패하면 기록도 남겨 다시 시도할 수 있게 한다 */
@@ -88,6 +118,7 @@ export async function deleteLifeRecord(kind: LifeKind, id: number): Promise<void
   const { table, fileFkCol } = await guardSpec(kind)
 
   const pool = getPensionPool()
+  const oldContent = await getContent(table, id)
   const { rows } = await pool.query<{ storage_path: string }>(
     `SELECT storage_path FROM ${table}_file WHERE ${fileFkCol} = $1`,
     [id]
@@ -95,6 +126,7 @@ export async function deleteLifeRecord(kind: LifeKind, id: number): Promise<void
   await Promise.all(rows.map((r) => deleteFile(r.storage_path)))
   // 첨부파일 행은 ON DELETE CASCADE 로 함께 지워진다
   await pool.query(`DELETE FROM ${table} WHERE id = $1`, [id])
+  await deleteUnusedImages(oldContent)
 }
 
 export async function getLifeFiles(kind: LifeKind, id: number): Promise<LifeFile[]> {

@@ -11,6 +11,11 @@ export const REF_GROUP = "ref"
 /** Vercel 함수는 요청 본문 4.5MB 초과를 거부한다. multipart 여유분을 빼고 4MB 로 제한한다 */
 export const MAX_FILE_SIZE = 4 * 1024 * 1024
 
+/** 본문 이미지는 이 주소 + 경로로 넣는다. 열 때마다 권한을 확인한다 (app/api/life/image) */
+export const CONTENT_IMAGE_URL = "/api/life/image?path="
+/** 본문 이미지의 Storage 경로 형식 (정규식) */
+export const CONTENT_IMAGE_PATH = "(?:health|insurance|car)/content/[0-9a-f-]{36}\\.[a-z]+"
+
 export type LifeKind = "health" | "insurance" | "car"
 
 type LifeSpec = {

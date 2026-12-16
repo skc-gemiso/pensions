@@ -5,15 +5,22 @@ import StarterKit from "@tiptap/starter-kit"
 import Image from "@tiptap/extension-image"
 import { useEffect } from "react"
 
+async function uploadPublicImage(file: File): Promise<string | null> {
+  const fd = new FormData()
+  fd.append("file", file)
+  const res = await fetch("/api/shopping/content-image", { method: "POST", body: fd })
+  return (await res.json()).url ?? null
+}
+
 interface Props {
   value: string
   onChange: (html: string) => void
   minHeight?: number
-  /** 지정하면 붙여넣은 이미지를 본문에 넣지 않고 넘겨준다 (기본 동작은 공개 버킷에 업로드) */
-  onPasteImage?: (file: File) => void
+  /** 붙여넣은 이미지를 올리고 본문에 넣을 주소를 돌려준다. 실패하면 null. 기본 동작은 공개 버킷에 업로드 */
+  uploadImage?: (file: File) => Promise<string | null>
 }
 
-export default function RichEditor({ value, onChange, minHeight = 150, onPasteImage }: Props) {
+export default function RichEditor({ value, onChange, minHeight = 150, uploadImage = uploadPublicImage }: Props) {
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -37,16 +44,8 @@ export default function RichEditor({ value, onChange, minHeight = 150, onPasteIm
         const file = imageItem.getAsFile()
         if (!file) return false
 
-        if (onPasteImage) {
-          onPasteImage(file)
-          return true
-        }
-
-        const fd = new FormData()
-        fd.append("file", file)
-        fetch("/api/shopping/content-image", { method: "POST", body: fd })
-          .then((r) => r.json())
-          .then(({ url }: { url?: string }) => {
+        uploadImage(file)
+          .then((url) => {
             if (!url) return
             const { schema } = view.state
             const node = schema.nodes.image.create({ src: url })
@@ -100,7 +99,7 @@ export default function RichEditor({ value, onChange, minHeight = 150, onPasteIm
 
       <EditorContent editor={editor} />
 
-      <p className="px-3 pb-1.5 text-[10px] text-gray-400">{onPasteImage ? "이미지를 Ctrl+V로 붙여넣으면 첨부파일에 추가됩니다" : "이미지는 Ctrl+V로 붙여넣기"}</p>
+      <p className="px-3 pb-1.5 text-[10px] text-gray-400">이미지는 Ctrl+V로 붙여넣기</p>
     </div>
   )
 }

@@ -4,6 +4,10 @@
 
 ## 2026-12-16
 
+### 건강·보험·자동차 본문 이미지 표시
+- 편집기에 붙여넣은 이미지가 첨부파일이 아니라 본문 안에 보이도록 변경 (쇼핑·투자 이력과 같은 동작)
+- 저장은 비공개 유지 — `/api/life/image` 가 열 때마다 admin 을 확인한다
+
 ### 보험·자동차 기록 화면 — v035
 - `/life/insurance`·`/life/car` 에 기록 + 참고 자료 추가. 테이블 `my_insurance`·`my_car` (각각 `_file` 포함)
 - 건강·보험·자동차의 화면·서버 액션·업로드 API 를 하나로 공용화 (`app/life/RecordBoard.tsx`, `lib/life-record.ts`)

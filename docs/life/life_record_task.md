@@ -8,6 +8,7 @@
 | `app/life/RecordBoard.tsx` | 공용 화면. 각 메뉴의 `page.tsx` 는 `kind` 만 넘긴다 |
 | `app/life/record-actions.ts` | 공용 서버 액션. 전부 admin 전용이고 `kind` 를 검증한다 |
 | `app/api/life/upload/route.ts` | 첨부파일 업로드 (`file`, `kind`, `recordId`) |
+| `app/api/life/image/route.ts` | 본문 이미지 업로드(POST) · 보기(GET) |
 
 ## 메뉴별 차이
 
@@ -27,7 +28,11 @@
 - **새 기록 기본값**: 필터가 걸려 있으면 그 구분, 아니면 `getLifeOptions()` 의 `default_group`.
   결제수단은 `default_card_nm` 을 이름에 포함하는 첫 카드
 - **첨부파일**: 비공개 버킷 `shopping` 의 `{kind}/{id}/{uuid}.{ext}`. 1시간짜리 Signed URL 로 조회, 파일당 4MB (Vercel 본문 한도 4.5MB).
-  본문에 붙여넣은 이미지도 공개 버킷이 아니라 첨부파일로 추가한다
+- **본문 이미지**: 편집기에 붙여넣으면 본문 안에 바로 보인다. 쇼핑·투자 이력과 달리 공개 버킷이 아니라
+  비공개 버킷의 `{kind}/content/{uuid}.{ext}` 에 두고, 본문에는 `/api/life/image?path=…` 주소를 넣는다.
+  이 주소는 열 때마다 admin 인지 확인한 뒤 Signed URL 로 넘기므로 만료되지 않고, 주소가 알려져도 열리지 않는다.
+  본문에서 빠지거나 기록이 지워지면 어느 기록에도 쓰이지 않는 이미지만 Storage 에서 지운다
+  (붙여넣고 저장하지 않은 이미지는 남는다)
 - **삭제**: Storage → DB 순. Storage 삭제가 실패하면 기록을 남겨 다시 시도할 수 있게 한다
 - **결제수단 보호**: 기록이 참조하는 카드 항목은 생활비 관리에서 삭제할 수 없다 (`life_cnt`, [cost_task.md](cost/cost_task.md))
 - GitHub 저장소가 공개라 가족 이름·보험 구분·차량명은 **코드·문서에 적지 않고 환경 변수에 둔다** (`lib/settings.ts`)

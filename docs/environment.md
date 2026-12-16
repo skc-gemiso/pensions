@@ -44,6 +44,7 @@ pensions/
 │   │   └── stock/
 │   │       ├── page.tsx                  주식 투자 (포트폴리오·차트·거래내역)
 │   │       └── actions.ts               주식 CRUD + 네이버 주가 수집 Server Actions
+│   │   ├── life/image/route.ts           건강·보험·자동차 본문 이미지 업로드·보기 (비공개)
 │   │   ├── life/upload/route.ts          건강·보험·자동차 첨부파일 업로드 (Supabase Storage, 비공개)
 │   │   └── shopping/
 │   │       ├── upload/route.ts            첨부파일 업로드 (Supabase Storage)

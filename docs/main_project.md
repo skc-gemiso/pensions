@@ -281,7 +281,7 @@ ETF 기반 장기 투자 시뮬레이션을 통해 퇴직 후 자산·배당 계
 | 대상자 필터 | 환경 변수 `HEALTH_MEMBERS` 의 가족별로 조회 |
 | 기록 관리 | 제목·일자·결제수단·가격·내용 추가/편집/삭제 |
 | 참고 자료 | 상단 토글로 전환. 제목·구매처·가격·내용·첨부파일 |
-| 첨부파일 | 비공개 저장 (Signed URL). 본문에 붙여넣은 이미지도 첨부파일로 추가 |
+| 첨부파일 | 비공개 저장 (Signed URL). 본문에 붙여넣은 이미지는 본문 안에 표시 (비공개) |
 
 - 참고 파일: [app/life/RecordBoard.tsx](../app/life/RecordBoard.tsx), [app/life/record-actions.ts](../app/life/record-actions.ts), [lib/life-record.ts](../lib/life-record.ts) (보험·자동차와 공용)
 - DB 마이그레이션: `v033_add_health`, `v034_health_ref` (lib/auth-db.ts)

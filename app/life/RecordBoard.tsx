@@ -206,6 +206,7 @@ function RecordForm({ kind, isRef, item, defaultGroup, options, cards, onSaved, 
   const [files, setFiles] = useState<LifeFile[]>([])
   const [pending, setPending] = useState<File[]>([])
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(0)
   const [error, setError] = useState("")
 
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }))
@@ -225,6 +226,29 @@ function RecordForm({ kind, isRef, item, defaultGroup, options, cards, onSaved, 
     setError(tooBig.length > 0 ? `4MB를 넘어 첨부할 수 없습니다: ${tooBig.map((f) => f.name).join(", ")}` : "")
     setPending((p) => [...p, ...list.filter((f) => f.size <= MAX_FILE_SIZE)])
   }, [])
+
+  // 본문에 붙여넣은 이미지. 올리는 중에 저장하면 본문에서 빠지므로 그동안 저장을 막는다
+  async function uploadImage(file: File): Promise<string | null> {
+    if (file.size > MAX_FILE_SIZE) {
+      setError("4MB를 넘는 이미지는 본문에 넣을 수 없습니다.")
+      return null
+    }
+    setError("")
+    setUploading((n) => n + 1)
+    try {
+      const fd = new FormData()
+      fd.append("file", file)
+      fd.append("kind", kind)
+      const res = await fetch("/api/life/image", { method: "POST", body: fd })
+      if (!res.ok) throw new Error()
+      return (await res.json()).url
+    } catch {
+      setError("이미지를 본문에 넣지 못했습니다. 다시 붙여넣어 주세요.")
+      return null
+    } finally {
+      setUploading((n) => n - 1)
+    }
+  }
 
   async function handleSave() {
     if (!form.group) return setError(`${spec.groupLabel}을 선택하세요.`)
@@ -287,7 +311,8 @@ function RecordForm({ kind, isRef, item, defaultGroup, options, cards, onSaved, 
         <input type="text" value={form.title} onChange={(e) => set("title", e.target.value)}
           placeholder="제목을 입력하세요" className={`${INPUT} font-semibold`} />
         <div className="flex gap-2 shrink-0">
-          <button onClick={handleSave} disabled={saving} className={BTN_PRIMARY}>{saving ? "저장 중…" : "저장"}</button>
+          <button onClick={handleSave} disabled={saving || uploading > 0} className={BTN_PRIMARY}>
+            {saving ? "저장 중…" : uploading > 0 ? "이미지 올리는 중…" : "저장"}</button>
           <button onClick={onCancel} disabled={saving} className={BTN_GRAY}>취소</button>
         </div>
       </div>
@@ -336,7 +361,7 @@ function RecordForm({ kind, isRef, item, defaultGroup, options, cards, onSaved, 
         <div>
           <label className={LABEL}>내용</label>
           <RichEditor value={form.content} onChange={(html) => set("content", html)} minHeight={230}
-            onPasteImage={(file) => addPending([file])} />
+            uploadImage={uploadImage} />
         </div>
         <div>
           <label className={LABEL}>첨부파일</label>
