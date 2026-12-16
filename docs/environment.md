@@ -93,6 +93,7 @@ pensions/
 │   ├── AppLayout.tsx                     공통 사이드바 레이아웃
 │   ├── HelpModal.tsx                     공용 도움말 모달 (파란 ! 아이콘 + 탭) — H/Box/ColTable 프리미티브 포함
 │   ├── RichEditor.tsx                    쇼핑·투자 이력·생활 기록 본문 리치 에디터 (TipTap)
+│   ├── rich-editor-indent.ts             에디터 들여쓰기 확장 (`data-indent` 로 저장, 모양은 globals.css)
 │   └── Providers.tsx                    세션 Provider
 ├── lib/
 │   ├── auth-db.ts                        인증 DB + 스키마 마이그레이션 (v001~v031, v027·v028 철회)

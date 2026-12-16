@@ -34,12 +34,41 @@ body {
 }
 
 /* ── 저장된 HTML 렌더링 (읽기 모드) ── */
+/* 편집기와 같게: 연속 공백을 유지하고, 빈 문단도 한 줄 높이를 갖는다 (맨 끝 빈 문단은 편집기가 자동으로 붙이는 것이라 제외) */
+.rich-content { white-space: break-spaces; overflow-wrap: break-word; }
 .rich-content p { margin: 0 0 0.4em; }
+.rich-content p:empty::before { content: "\00a0"; }
+.rich-content > p:empty:last-child { display: none; }
 .rich-content ul { list-style: disc; padding-left: 1.25rem; margin: 0.25em 0; }
 .rich-content ol { list-style: decimal; padding-left: 1.25rem; margin: 0.25em 0; }
 .rich-content strong { font-weight: 700; }
 .rich-content em { font-style: italic; }
 .rich-content s { text-decoration: line-through; }
+
+/* ── 제목·링크·체크리스트 (편집·읽기 공통) ── */
+:is(.rich-editor-body, .rich-content) :is(h1, h2, h3) { font-weight: 700; line-height: 1.4; margin: 0.6em 0 0.3em; }
+:is(.rich-editor-body, .rich-content) h1 { font-size: 1.5em; }
+:is(.rich-editor-body, .rich-content) h2 { font-size: 1.25em; }
+:is(.rich-editor-body, .rich-content) h3 { font-size: 1.1em; }
+:is(.rich-editor-body, .rich-content) a { color: #2563eb; text-decoration: underline; overflow-wrap: anywhere; }
+:is(.rich-editor-body, .rich-content) mark { color: inherit; border-radius: 2px; }
+:is(.rich-editor-body, .rich-content) ul[data-type="taskList"] { list-style: none; padding-left: 0; }
+:is(.rich-editor-body, .rich-content) ul[data-type="taskList"] > li { display: flex; align-items: flex-start; gap: 0.5em; }
+:is(.rich-editor-body, .rich-content) ul[data-type="taskList"] > li > label { flex-shrink: 0; user-select: none; }
+:is(.rich-editor-body, .rich-content) ul[data-type="taskList"] > li > div { flex: 1; min-width: 0; }
+:is(.rich-editor-body, .rich-content) ul[data-type="taskList"] > li[data-checked="true"] > div > p { color: #9ca3af; text-decoration: line-through; }
+/* 읽기 화면의 체크는 저장되지 않으므로 눌리지 않게 한다 */
+.rich-content ul[data-type="taskList"] > li > label { pointer-events: none; }
+
+/* ── 문단 들여쓰기 (components/rich-editor-indent.ts) ── */
+:is(.rich-editor-body, .rich-content) [data-indent="1"] { margin-left: 2em; }
+:is(.rich-editor-body, .rich-content) [data-indent="2"] { margin-left: 4em; }
+:is(.rich-editor-body, .rich-content) [data-indent="3"] { margin-left: 6em; }
+:is(.rich-editor-body, .rich-content) [data-indent="4"] { margin-left: 8em; }
+:is(.rich-editor-body, .rich-content) [data-indent="5"] { margin-left: 10em; }
+:is(.rich-editor-body, .rich-content) [data-indent="6"] { margin-left: 12em; }
+:is(.rich-editor-body, .rich-content) [data-indent="7"] { margin-left: 14em; }
+:is(.rich-editor-body, .rich-content) [data-indent="8"] { margin-left: 16em; }
 
 /* ── 인라인 이미지 공통 ── */
 .rich-img, .rich-content img {
@@ -48,3 +77,21 @@ body {
   margin: 6px 0;
   display: block;
 }
+/* 크기를 조절한 이미지도 좁은 화면에서 비율을 유지한다 */
+.rich-content img, .rich-editor-body img { height: auto !important; }
+
+/* ── 이미지 크기 조절 손잡이 ── */
+.rich-editor-body [data-resize-wrapper] { max-width: 100%; }
+.rich-editor-body [data-resize-handle] {
+  width: 14px;
+  height: 14px;
+  background: #2563eb;
+  border: 2px solid #fff;
+  border-radius: 3px;
+  cursor: nwse-resize;
+  opacity: 0;
+}
+.rich-editor-body [data-resize-container]:hover [data-resize-handle],
+.rich-editor-body .ProseMirror-selectednode [data-resize-handle],
+.rich-editor-body [data-resize-state="true"] [data-resize-handle] { opacity: 1; }
+@media (hover: none) { .rich-editor-body [data-resize-handle] { opacity: 1; } }
