@@ -5,6 +5,8 @@ import { requireAdmin } from "@/lib/guard"
 import { syncDividendDeposits, syncAllDividendDeposits, divMemo } from "@/lib/dividend-deposits"
 import { accumSettingsFromEnv } from "@/lib/settings"
 import { isHistoryCategory } from "./history-categories"
+import { deleteFile, getSignedUrl } from "@/lib/supabase-storage"
+import type { AttachedFile } from "@/lib/attach"
 import { planSnapshot, applySnapshot, type SnapshotPlan } from "@/lib/accum-snapshot"
 
 export type MarketIndex = {
@@ -1018,7 +1020,41 @@ export async function updateHistory(id: number, data: {
   if (!rowCount) throw new Error(`수정할 이력이 없습니다 (id=${id}).`)
 }
 
+/** 첨부파일을 Storage 에서 먼저 지운다. 실패하면 이력도 남겨 다시 시도할 수 있게 한다 */
 export async function deleteHistory(id: number): Promise<void> {
   await requireAdmin()
-  await getPensionPool().query(`DELETE FROM my_history WHERE id = $1`, [id])
+
+  const pool = getPensionPool()
+  const { rows } = await pool.query<{ storage_path: string }>(
+    `SELECT storage_path FROM my_history_file WHERE history_id = $1`,
+    [id]
+  )
+  await Promise.all(rows.map(r => deleteFile(r.storage_path)))
+  // 첨부파일 행은 ON DELETE CASCADE 로 함께 지워진다
+  await pool.query(`DELETE FROM my_history WHERE id = $1`, [id])
+}
+
+export async function getHistoryFiles(historyId: number): Promise<AttachedFile[]> {
+  await requireAdmin()
+
+  const { rows } = await getPensionPool().query<Omit<AttachedFile, "signed_url"> & { storage_path: string }>(
+    `SELECT id, file_nm, mime_type, storage_path FROM my_history_file WHERE history_id = $1 ORDER BY id`,
+    [historyId]
+  )
+  return Promise.all(
+    rows.map(async ({ storage_path, ...r }) => ({ ...r, signed_url: await getSignedUrl(storage_path) }))
+  )
+}
+
+export async function deleteHistoryFile(fileId: number): Promise<void> {
+  await requireAdmin()
+
+  const pool = getPensionPool()
+  const { rows } = await pool.query<{ storage_path: string }>(
+    `SELECT storage_path FROM my_history_file WHERE id = $1`,
+    [fileId]
+  )
+  if (rows.length === 0) return
+  await deleteFile(rows[0].storage_path)
+  await pool.query(`DELETE FROM my_history_file WHERE id = $1`, [fileId])
 }

@@ -9,6 +9,7 @@
 | `app/life/record-actions.ts` | 공용 서버 액션. 전부 admin 전용이고 `kind` 를 검증한다 |
 | `app/api/life/upload/route.ts` | 첨부파일 업로드 (`file`, `kind`, `recordId`) |
 | `app/api/life/image/route.ts` | 본문 이미지 업로드(POST) · 보기(GET) |
+| `components/FileAttach.tsx`, `lib/attach.ts` | 첨부파일 목록·드롭존, 크기 제한. 투자 이력과 공용 |
 
 ## 메뉴별 차이
 

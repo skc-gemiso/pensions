@@ -5,11 +5,12 @@
  * 개인 정보가 섞인 값(대상자·보험 구분·차량명)은 여기가 아니라 환경 변수에 둔다 → lib/settings.ts
  */
 
+import { MAX_FILE_SIZE, type AttachedFile } from "@/lib/attach"
+
 /** 참고 자료를 나타내는 구분값. 구분 컬럼(대상자/구분)에 이 값을 넣는다 (쇼핑의 `category = 'ref'` 와 같은 방식) */
 export const REF_GROUP = "ref"
 
-/** Vercel 함수는 요청 본문 4.5MB 초과를 거부한다. multipart 여유분을 빼고 4MB 로 제한한다 */
-export const MAX_FILE_SIZE = 4 * 1024 * 1024
+export { MAX_FILE_SIZE }
 
 /** 본문 이미지는 이 주소 + 경로로 넣는다. 열 때마다 권한을 확인한다 (app/api/life/image) */
 export const CONTENT_IMAGE_URL = "/api/life/image?path="
@@ -87,12 +88,7 @@ export type LifeInput = {
   content: string | null
 }
 
-export type LifeFile = {
-  id: number
-  file_nm: string
-  mime_type: string | null
-  signed_url: string
-}
+export type LifeFile = AttachedFile
 
 export type LifeOptions = {
   groups: string[]

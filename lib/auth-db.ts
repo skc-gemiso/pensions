@@ -961,6 +961,36 @@ async function _applyMigrations(): Promise<void> {
     await pool.query("INSERT INTO app_migrations (name) VALUES ('v036_add_archive')")
   }
 
+  // v037: 주식 투자 > 투자 이력 첨부파일. my_history 는 마이그레이션 밖에서 만들어져 새 DB 를 위해 함께 만든다
+  const { rows: v037 } = await pool.query<{ name: string }>(
+    "SELECT name FROM app_migrations WHERE name = 'v037_add_history_file'"
+  )
+  if (v037.length === 0) {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS my_history (
+        id         SERIAL PRIMARY KEY,
+        category   TEXT NOT NULL,
+        t_date     DATE,
+        title      TEXT NOT NULL,
+        contents   TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `)
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS my_history_file (
+        id           SERIAL PRIMARY KEY,
+        history_id   INT  NOT NULL REFERENCES my_history(id) ON DELETE CASCADE,
+        file_nm      TEXT NOT NULL,
+        storage_path TEXT NOT NULL,
+        mime_type    TEXT,
+        file_size    INT,
+        created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `)
+    await pool.query("INSERT INTO app_migrations (name) VALUES ('v037_add_history_file')")
+  }
+
   // v031: 투자 > 장암2구역 투자 현황 메뉴 추가 (admin 전용)
   const { rows: v031 } = await pool.query<{ name: string }>(
     "SELECT name FROM app_migrations WHERE name = 'v031_add_jangam2_menu'"

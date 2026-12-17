@@ -103,6 +103,20 @@ CREATE TABLE my_history (
   서버 액션이 `isHistoryCategory()` 로 검증한다
 - 기존 4건의 `t_date` 는 `created_at` 을 KST 날짜로 환산해 채웠다
 
+### `my_history_file` — 투자 이력 첨부파일 (v037)
+
+| 컬럼 | 설명 |
+|------|------|
+| `history_id` | `my_history.id`, `ON DELETE CASCADE` |
+| `file_nm` / `mime_type` / `file_size` | 원본 파일명·형식·크기 |
+| `storage_path` | 비공개 버킷 `shopping` 의 `history/{history_id}/{uuid}.{ext}` |
+
+- 업로드: `app/api/stock/history-file/route.ts` (POST `file`, `historyId`) — admin 전용, 파일당 4MB (`lib/attach.ts`)
+- 조회는 1시간짜리 Signed URL
+- 삭제는 Storage → DB 순. Storage 삭제가 실패하면 행을 남겨 다시 시도할 수 있게 한다
+- 첨부 UI 는 `components/FileAttach.tsx` (생활 기록과 공용)
+- 마이그레이션은 `lib/auth-db.ts` 로 로그인 시 실행된다
+
 ### `t_etf_dividend` — ETF 분배금 지급 이력
 
 배당 수익률 팝업의 데이터 원천. 월 1건씩 쌓인다.
@@ -170,7 +184,9 @@ function ensureStockTables(db) {
 | `getHistoryList(limit?)` | 투자 이력 목록 (`my_history`), `t_date` 내림차순 | 세션 필요 |
 | `addHistory(data)` | 투자 이력 INSERT. `category` 를 `isHistoryCategory()` 로 검증 | 세션 필요 |
 | `updateHistory(id, data)` | 투자 이력 UPDATE. 대상이 없으면 예외 | 세션 필요 |
-| `deleteHistory(id)` | 투자 이력 DELETE | 세션 필요 |
+| `deleteHistory(id)` | 첨부파일을 Storage 에서 지운 뒤 투자 이력 DELETE | 세션 필요 |
+| `getHistoryFiles(historyId)` | 투자 이력 첨부파일 목록 (Signed URL 포함) | 세션 필요 |
+| `deleteHistoryFile(fileId)` | 첨부파일 1건 삭제 (Storage + DB) | 세션 필요 |
 | `getDividendStockCodes()` | 분배금 이력이 있는 종목코드 목록. 분배금 팝업 버튼 노출 조건 | 세션 필요 |
 | `getAccumConfig()` | 적립 설정 조회. 안 읽힌 환경 변수를 `missing` 으로 돌려줘 화면에 드러낸다 | 세션 필요 |
 | `previewAccumSnapshot(input)` | 적립 스냅샷 미리보기. **DB 를 바꾸지 않는다**. `input.stock_code` 를 주면 그 종목, 없으면 `ACCUM_STOCK_CODE` | 세션 필요 |

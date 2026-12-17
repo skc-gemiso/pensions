@@ -93,11 +93,12 @@ pensions/
 ├── components/
 │   ├── AppLayout.tsx                     공통 사이드바 레이아웃
 │   ├── HelpModal.tsx                     공용 도움말 모달 (파란 ! 아이콘 + 탭) — H/Box/ColTable 프리미티브 포함
+│   ├── FileAttach.tsx                    첨부파일 목록·드롭존 (생활 기록·투자 이력)
 │   ├── RichEditor.tsx                    쇼핑·투자 이력·생활 기록 본문 리치 에디터 (TipTap)
 │   ├── rich-editor-indent.ts             에디터 들여쓰기 확장 (`data-indent` 로 저장, 모양은 globals.css)
 │   └── Providers.tsx                    세션 Provider
 ├── lib/
-│   ├── auth-db.ts                        인증 DB + 스키마 마이그레이션 (v001~v031, v027·v028 철회)
+│   ├── auth-db.ts                        인증 DB + 스키마 마이그레이션 (v001~v037, v027·v028 철회)
 │   ├── pension-db.ts                    Supabase DB Pool 싱글턴 (전 화면 공용)
 │   ├── guard.ts                          접근 통제 — requireUser / requireAdmin / guardApi
 │   ├── settings.ts                       환경 변수로 관리하는 개인 설정 (PROFILE_* / PENSION_PER_* / PENSION_RET_* / HEALTH_* / INSURANCE_CATEGORIES / CAR_NAME)
@@ -108,6 +109,7 @@ pensions/
 │   ├── etf-collector.ts                  ETF Python 수집기 기동·상태 관리
 │   ├── usa-collector.ts                  미국 지표·환율 수집기 기동·상태 관리
 │   ├── life-record.ts                    건강·보험·자동차·자료실 공용 정의 (테이블·표시명·타입)
+│   ├── attach.ts                         첨부파일 크기 제한·타입
 │   ├── supabase-storage.ts               Supabase Storage 업로드·Signed URL·삭제
 │   ├── card-crypto.ts                    카드 민감정보 AES-256-GCM 암/복호화
 │   ├── power-calc.ts                     전기요금 계산 (계절 안분 일할계산·누진·복지할인)
@@ -558,7 +560,7 @@ Vercel 프로젝트 Settings > Environment Variables 에 아래 변수 등록:
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | 구글 로그인 |
 | `PENSION_SIM_DB_*` | Supabase DB 연결 |
 | `CRON_SECRET` | Cron 인증 시크릿 |
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | 쇼핑·생활 기록 첨부파일 Storage |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | 쇼핑·생활 기록·투자 이력 첨부파일 Storage |
 | `CARD_ENC_KEY` | 카드 민감정보 암호화 키 — 로컬 `config/.env`와 **동일한 값**을 등록해야 기존 데이터 복호화 가능 |
 | `PROFILE_*` | 생년월일·입사일·정년. 누락 시 `lib/settings.ts` 기본값으로 동작하므로 **틀린 값이 조용히 표시된다** |
 | `PENSION_PER_*` | 개인연금 수령 나이·월 적립액·재원 계좌/종목. 위와 같음 |
