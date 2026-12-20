@@ -817,6 +817,11 @@ export default function DashboardPage() {
                   ) : (
                     <>
                       <p className="text-[11px] text-gray-400 mb-1.5">{active.basisNote}</p>
+                      {active.basisDetail && active.basisDetail.length > 0 && (
+                        <ol className="mb-2 px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 text-[11px] leading-relaxed text-gray-600 list-decimal list-inside space-y-0.5">
+                          {active.basisDetail.map((line, i) => <li key={i}>{line}</li>)}
+                        </ol>
+                      )}
                       <HistoryTable h={active} />
                     </>
                   )}

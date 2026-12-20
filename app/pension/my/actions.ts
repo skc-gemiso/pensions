@@ -7,6 +7,7 @@ import { perSettingsFromEnv, retSettingsFromEnv, natSettingsFromEnv } from "@/li
 import { calcEarlyPension, type EarlyPensionScenario } from "@/lib/pension-nat-calc"
 import { ageOn, ageInYm, toIsoDate, ymAtAge, retireEndYm } from "@/lib/profile"
 import { simulatePer } from "@/lib/pension-per-calc"
+import { fmt } from "@/lib/fmt"
 import {
   buildRetirementRows, calcCurrentSeverance, calcTenure, grownValue, toDate,
   avgMonthlyWage, calcWithdrawScenario, CC_STOCK_CODE, CC_FALLBACK_ANNUAL_RATE,
@@ -269,6 +270,8 @@ export type PensionHistory = {
   monthlyLabel: string
   /** 그 월 수령액이 어떤 전제로 나온 값인지 — 카드의 값과 기준이 달라 반드시 밝힌다 */
   basisNote: string
+  /** basisNote 아래에 줄 단위로 덧붙이는 상세 설명 — 기준 금액이 무엇인지 풀어야 할 때만 */
+  basisDetail?: string[]
   rows: HistoryRow[]
   /** 첫 행 대비 마지막 행 변화율(%) */
   changePct: number | null
@@ -405,6 +408,28 @@ export async function getPensionHistory(): Promise<PensionHistory[]> {
   }
   const retHistory = withDiff(retSeries)
 
+  // 화면 설명용 — 최신 행의 계산 과정을 숫자 그대로 풀어 보여준다
+  const retLatestAnnual = monthlyRateAt(now) * 12
+  const retLatestValueMan = grownValue(retireNetMan, retLatestAnnual, retHoldMonths)
+  const retLatestMonthly = Math.round(retLatestValueMan * retLatestAnnual / 12) * 10_000
+  const retRetireYm = dotYm(profile.retire_date.slice(0, 7))
+  const retPayoutYm = dotYm(ymAtAge(profile.birth_date, cfg.payout_age))
+  const retBasisDetail = [
+    `기준 금액은 ${cfg.payout_age}세 평가액입니다. 정년(${retRetireYm}) 세후 퇴직금 ${fmt(retireNetMan)}만원을 `
+      + "퇴직 시점에 원화로 받아, 그때 주가로 커버드콜 ETF(KODEX 200 타겟위클리커버드콜)를 산다고 봅니다",
+    `매입 후 ${cfg.payout_age}세(${retPayoutYm})까지 ${retHoldMonths}개월 동안 분배금을 전액 재투자합니다 `
+      + `→ ${cfg.payout_age}세 평가액 ${fmt(retireNetMan)}만원 × ${fmt(retireNetMan > 0 ? retLatestValueMan / retireNetMan : 0, 2)}배 `
+      + `= ${fmt(retLatestValueMan)}만원. 매입 후 주가는 매입가 그대로라고 봅니다 (상승률 0%)`,
+    `${cfg.payout_age}세부터 받는 월 분배금 = ${cfg.payout_age}세 평가액 × 연 분배율 ÷ 12 `
+      + `= ${fmt(retLatestValueMan)}만원 × ${fmt(retLatestAnnual * 100, 2)}% ÷ 12 ≈ ${fmt(retLatestMonthly)}원 `
+      + "(최신 행 기준). 원금은 헐지 않고 분배금만 받습니다",
+    "지금 주가는 반영하지 않습니다. 아직 사지 않은 돈이라 주가가 내려도 원금(원화)은 그대로이고, "
+      + "몇 주를 사게 되는지만 달라집니다. 지금 데이터에서 가져오는 값은 연 분배율"
+      + "(그 달까지 최근 12회 분배율 평균 × 12) 하나뿐입니다",
+    "그래서 표에서 달마다 바뀌는 값은 연 분배율뿐이고, 분배율이 재투자(복리)와 지급액 양쪽에 곱해져 "
+      + "변동이 커 보입니다. 이 분배율이 수령이 끝날 때까지 유지된다고 가정한 값입니다",
+  ]
+
   // ── 국민연금 — 확인 스냅샷 그대로. 월 단위가 아니라 보간하지 않는다 ───────
   const { rows: natRows } = await pool.query<{
     check_date: string; total_premium: string; monthly_net: string
@@ -482,8 +507,8 @@ export async function getPensionHistory(): Promise<PensionHistory[]> {
     {
       kind: "ret",
       baseLabel: "연 분배율", baseUnit: "pct", monthlyLabel: "월 분배금",
-      basisNote: `정년(${dotYm(profile.retire_date.slice(0, 7))}) 퇴직금을 ${cfg.payout_age}세까지 굴리는 기준 — `
-        + "원금도 거치 기간도 고정이라, 달마다 변하는 값은 분배율뿐입니다",
+      basisNote: `정년(${retRetireYm}) 퇴직금으로 ETF를 사서 ${cfg.payout_age}세부터 받을 월 분배금 예상입니다. 계산 기준:`,
+      basisDetail: retBasisDetail,
       rows: retHistory, changePct: pctChange(retHistory),
       rangeLabel: retHistory.length > 1 ? `최근 ${retHistory.length}개월` : range(retHistory),
     },

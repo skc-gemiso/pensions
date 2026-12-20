@@ -141,6 +141,7 @@ type PensionHistory = {
   baseLabel: string | null   // null 이면 그 컬럼을 그리지 않는다
   monthlyLabel: string       // '월 수령액 예상' / '월 분배금' / '월 수령 예상 (세후)'
   basisNote: string          // 어떤 전제로 나온 값인지
+  basisDetail?: string[]     // basisNote 아래 번호 목록으로 펴는 상세 설명 — 현재 퇴직연금만
   rows: HistoryRow[]
   changePct: number | null   // 첫 행 대비 마지막 행
   rangeLabel: string         // '2026.05 → 2026.08' / '최근 12개월' / '확인 4회 · …'
@@ -423,6 +424,14 @@ CARD = "bg-white border border-gray-200 rounded-2xl"
   헤더는 `sticky top-0`
 - 탭 줄 오른쪽에 `rangeLabel` + 전체 변화율, 표 위에 `basisNote` 를 둔다.
   `basisNote` 는 그 탭의 값이 어떤 전제로 나왔는지 밝히는 유일한 자리다
+- `basisDetail` 이 있으면 `basisNote` 아래에 회색 박스 번호 목록(`<ol>`)으로 편다.
+  퇴직연금은 "월 분배금의 기준 금액이 무엇인가"가 표만으로 읽히지 않아 아래 5줄을 둔다.
+  숫자는 **최신 행과 같은 계산**(`monthlyRateAt(now)` → `grownValue()`)으로 만들어 표와 어긋나지 않는다
+  1. 기준 금액 = 63세 평가액. 정년 세후 퇴직금(`netMan`)을 퇴직 시점에 원화로 받아 그때 주가로 매입
+  2. 63세까지 `retHoldMonths` 개월 재투자 → 퇴직금 × 재투자 배수 = 63세 평가액 (매입 후 주가 0% 상승)
+  3. 월 분배금 = 63세 평가액 × 연 분배율 ÷ 12 (원금은 헐지 않음)
+  4. 지금 주가는 반영하지 않는다 — 매입 전이라 원금(원화)은 그대로, 가져오는 값은 분배율 하나
+  5. 달마다 바뀌는 건 분배율뿐이고 재투자·지급액 양쪽에 곱해져 변동이 커 보인다. 수령 종료까지 유지 가정
 - 금액은 `fmt()` 로 원 단위 그대로 쓴다. `증가` 가 만원 단위로 반올림되면
   월 3만원짜리 변화가 통째로 사라진다
 
