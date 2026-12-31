@@ -939,7 +939,7 @@ export default function StockPage() {
 
                 {!chartLoading && chartData.length === 0 && (
                   <p className="text-center text-gray-500 py-8 text-sm">
-                    저장된 주가 데이터가 없습니다. 위 "네이버 주가 가져오기" 버튼을 눌러 데이터를 불러오세요.
+                    저장된 주가 데이터가 없습니다. 위 “네이버 주가 가져오기” 버튼을 눌러 데이터를 불러오세요.
                   </p>
                 )}
 

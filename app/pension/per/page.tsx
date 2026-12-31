@@ -407,14 +407,11 @@ function YearlyTrendHelp({ payoutAge, retireAge }: { payoutAge: number; retireAg
 // ─────────────────────────────────────────────
 // 계획 설정 확인 모달 (읽기 전용 — 값은 config/.env 에 있다)
 // ─────────────────────────────────────────────
-function ConfigModal({ config, profile, onClose }: {
-  config: PerConfig
-  profile: ProfileView
-  onClose: () => void
+/** 설정 모달의 한 줄 — 항목명·환경 변수명·현재 값 */
+function ConfigRow({ label, value, env, note }: {
+  label: string; value: React.ReactNode; env: string; note?: string
 }) {
-  const Row = ({ label, value, env, note }: {
-    label: string; value: React.ReactNode; env: string; note?: string
-  }) => (
+  return (
     <tr className="border-b border-gray-100 last:border-0">
       <td className="py-2 pr-3 align-top">
         <p className="text-xs font-semibold text-gray-700 whitespace-nowrap">{label}</p>
@@ -426,7 +423,13 @@ function ConfigModal({ config, profile, onClose }: {
       </td>
     </tr>
   )
+}
 
+function ConfigModal({ config, profile, onClose }: {
+  config: PerConfig
+  profile: ProfileView
+  onClose: () => void
+}) {
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-auto">
@@ -441,9 +444,9 @@ function ConfigModal({ config, profile, onClose }: {
             <p className="text-[11px] text-gray-400 mb-2">퇴직연금·국민연금 화면도 같은 값을 씁니다.</p>
             <table className="w-full">
               <tbody>
-                <Row label="생년월일" env="PROFILE_BIRTH_DATE" value={profile.birth_date} />
-                <Row label="입사일" env="PROFILE_JOIN_DATE" value={profile.join_date} />
-                <Row label="정년" env="PROFILE_RETIRE_AGE / _RULE"
+                <ConfigRow label="생년월일" env="PROFILE_BIRTH_DATE" value={profile.birth_date} />
+                <ConfigRow label="입사일" env="PROFILE_JOIN_DATE" value={profile.join_date} />
+                <ConfigRow label="정년" env="PROFILE_RETIRE_AGE / _RULE"
                   value={`만 ${profile.retire_age}세`}
                   note={`${RETIRE_RULE_LABEL[profile.retire_rule].replace("N", String(profile.retire_age))} → ${profile.retire_date}`} />
               </tbody>
@@ -454,12 +457,12 @@ function ConfigModal({ config, profile, onClose }: {
             <p className="text-sm font-semibold text-gray-700 mb-2">적립 계획</p>
             <table className="w-full">
               <tbody>
-                <Row label="수령 개시 나이" env="PENSION_PER_PAYOUT_AGE"
+                <ConfigRow label="수령 개시 나이" env="PENSION_PER_PAYOUT_AGE"
                   value={`만 ${config.payout_age}세`} note="분배금 수령 시작" />
-                <Row label="월 적립액" env="PENSION_PER_MONTHLY_AMOUNT"
+                <ConfigRow label="월 적립액" env="PENSION_PER_MONTHLY_AMOUNT"
                   value={`${fmt(config.monthly_amount)}원`} />
-                <Row label="재원 계좌" env="PENSION_PER_ACCOUNT_NO" value={config.account_no} />
-                <Row label="재원 종목" env="PENSION_PER_STOCK_CODE" value={config.stock_code} />
+                <ConfigRow label="재원 계좌" env="PENSION_PER_ACCOUNT_NO" value={config.account_no} />
+                <ConfigRow label="재원 종목" env="PENSION_PER_STOCK_CODE" value={config.stock_code} />
               </tbody>
             </table>
           </div>

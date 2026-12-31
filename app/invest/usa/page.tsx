@@ -124,7 +124,7 @@ export default function UsaCollectPage() {
           <li>• <span className="font-medium">자동 수집</span>: 매주 월요일 09:00 자동 실행</li>
           <li>• <span className="font-medium">수집 대상</span>: FRED 경제지표 7종 (PCE 물가지수 · 비농업고용지수 · 실업률 · 10년물 국채금리 · 30년물 국채금리 · 모기지 금리 · 기준금리) · 미국 국채 보유(TIC: 일본·중국)</li>
           <li>• <span className="font-medium">수집 방법</span>: FRED Open API (경제지표) / 미국 재무부 TIC 공개 데이터 (국채 보유)</li>
-          <li>• <span className="font-medium">환율 수집</span>: "원/달러 환율 조회" 메뉴에서 별도 관리</li>
+          <li>• <span className="font-medium">환율 수집</span>: “원/달러 환율 조회” 메뉴에서 별도 관리</li>
         </ul>
       </div>
 
