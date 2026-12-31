@@ -1,5 +1,6 @@
 "use server"
 
+import { searchTerms } from "@/lib/search"
 import { getPensionPool } from "@/lib/pension-db"
 import { requireAdmin } from "@/lib/guard"
 import { deleteFile as storageDeleteFile, getSignedUrl } from "@/lib/supabase-storage"
@@ -61,8 +62,34 @@ export async function getCardItems(): Promise<CardItem[]> {
 
 // ── 구매 목록 ─────────────────────────────────────────────────────────────────
 
-export async function getShoppingList(category?: string): Promise<Shopping[]> {
+/** 검색어가 있으면 이만큼까지 찾는다. 없으면 최근 30건 */
+const SEARCH_LIMIT = 200
+
+/**
+ * 검색 조건. 단어마다 `text` 에 들어 있어야 한다 (ILIKE, 대소문자 무시).
+ * LIKE 특수문자(% _ \)는 글자 그대로 찾도록 이스케이프한다. 파라미터 번호는 start 부터 쓴다.
+ */
+function searchWhere(text: string, q: string | undefined, start: number): { sql: string; params: string[] } {
+  const terms = searchTerms(q)
+  return {
+    sql: terms.map((_, i) => ` AND ${text} ILIKE $${start + i}`).join(""),
+    params: terms.map((t) => `%${t.replace(/[\\%_]/g, "\\$&")}%`),
+  }
+}
+
+/** 본문 HTML 에서 태그를 빼고 검색한다 — 태그 이름·이미지 주소에 걸리지 않게 */
+const contentText = (col: string) => `regexp_replace(COALESCE(${col}, ''), '<[^>]+>', ' ', 'g')`
+
+export async function getShoppingList(category?: string, q?: string): Promise<Shopping[]> {
   await requireAdmin()
+
+  const params: unknown[] = category ? [category] : []
+  const search = searchWhere(
+    `concat_ws(' ', s.product_nm, s.purchase_place, cd.card_nm, c.item_nm, ${contentText("s.content")})`,
+    q,
+    params.length + 1
+  )
+  params.push(...search.params)
 
   const pool = getPensionPool()
   const { rows } = await pool.query<Shopping>(
@@ -77,10 +104,10 @@ export async function getShoppingList(category?: string): Promise<Shopping[]> {
      FROM my_shopping s
      LEFT JOIN my_cost_item c ON c.id = s.card_item_id
      LEFT JOIN my_card cd ON cd.id = c.card_id
-     WHERE s.item_type = 'shopping' ${category ? "AND s.category = $1" : ""}
+     WHERE s.item_type = 'shopping' ${category ? "AND s.category = $1" : ""}${search.sql}
      ORDER BY s.purchase_date DESC, s.id DESC
-     LIMIT 30`,
-    category ? [category] : []
+     LIMIT ${search.params.length ? SEARCH_LIMIT : 30}`,
+    params
   )
   return rows
 }
@@ -186,8 +213,10 @@ export async function deleteShopping(id: number): Promise<void> {
 // (구 참고 자료 행은 전부 'ref' 고정이라 그대로 쓸 수 있었다).
 // 구분 값은 화면에서 고르는 게 아니라 호출하는 메뉴가 정한다 — `ref-groups.ts` 참고.
 
-export async function getRefList(group: RefGroup = "ref"): Promise<Shopping[]> {
+export async function getRefList(group: RefGroup = "ref", q?: string): Promise<Shopping[]> {
   await requireAdmin()
+
+  const search = searchWhere(`concat_ws(' ', product_nm, ${contentText("content")})`, q, 2)
 
   const pool = getPensionPool()
   const { rows } = await pool.query<Shopping>(
@@ -197,10 +226,10 @@ export async function getRefList(group: RefGroup = "ref"): Promise<Shopping[]> {
        original_price, NULL::int AS purchase_price, NULL AS purchase_place,
        content, created_at::text, updated_at::text
      FROM my_shopping
-     WHERE item_type = 'ref' AND category = $1
+     WHERE item_type = 'ref' AND category = $1${search.sql}
      ORDER BY created_at DESC
-     LIMIT 30`,
-    [group]
+     LIMIT ${search.params.length ? SEARCH_LIMIT : 30}`,
+    [group, ...search.params]
   )
   return rows
 }

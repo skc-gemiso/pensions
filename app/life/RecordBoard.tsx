@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react"
 import AppLayout from "@/components/AppLayout"
 import RichEditor from "@/components/RichEditor"
+import ListSearch from "@/components/ListSearch"
+import { htmlToText, matchesSearch, searchTerms } from "@/lib/search"
 import { FileDropZone, FileList } from "@/components/FileAttach"
 import { fmt } from "@/lib/fmt"
 import { getCardItems, type CardItem } from "@/app/shopping/actions"
@@ -348,6 +350,7 @@ export default function RecordBoard({ kind }: { kind: LifeKind }) {
   const [list, setList] = useState<LifeRecord[] | null>(null)
   const [isRef, setIsRef] = useState(false)
   const [filter, setFilter] = useState("")
+  const [query, setQuery] = useState("")
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [mode, setMode] = useState<"view" | "edit" | "add">("view")
   const [loadError, setLoadError] = useState("")
@@ -371,9 +374,13 @@ export default function RecordBoard({ kind }: { kind: LifeKind }) {
   }
 
   const groups = options?.groups ?? []
+  const terms = searchTerms(query)
   const rows = (list ?? []).filter((r) => {
     const group = groupOf(kind, r)
-    return isRef ? group === REF_GROUP : group !== REF_GROUP && (!filter || group === filter)
+    const inTab = isRef ? group === REF_GROUP : group !== REF_GROUP && (!filter || group === filter)
+    return inTab && matchesSearch(terms, [
+      r.title, isRef ? null : group, r.place, r.card_item_nm, r.car_nm, r.price, htmlToText(r.content),
+    ])
   })
   const selected = list?.find((h) => h.id === selectedId) ?? null
 
@@ -411,12 +418,15 @@ export default function RecordBoard({ kind }: { kind: LifeKind }) {
 
         <div className="flex flex-col md:flex-row gap-4 md:h-[calc(100vh-200px)]">
           <div className="md:w-[27rem] max-h-80 md:max-h-none shrink-0 bg-white rounded-xl border border-gray-200 overflow-hidden flex flex-col">
-            <div className="px-4 py-3 border-b border-gray-100 bg-gray-50">
-              <span className="text-sm font-semibold text-gray-600">{isRef ? "참고 자료" : spec.recordLabel} ({fmt(rows.length)}건)</span>
+            <div className="px-4 py-3 border-b border-gray-100 bg-gray-50 space-y-2">
+              <span className="text-sm font-semibold text-gray-600">
+                {isRef ? "참고 자료" : spec.recordLabel} ({terms.length > 0 ? "검색 " : ""}{fmt(rows.length)}건)
+              </span>
+              <ListSearch value={query} onChange={setQuery} />
             </div>
             <div className="flex-1 overflow-y-auto">
               {!list && !loadError && <p className="text-xs text-gray-400 text-center py-8">로딩 중…</p>}
-              {list && rows.length === 0 && <p className="text-xs text-gray-400 text-center py-8">항목이 없습니다</p>}
+              {list && rows.length === 0 && <p className="text-xs text-gray-400 text-center py-8">{terms.length > 0 ? "검색 결과가 없습니다" : "항목이 없습니다"}</p>}
               {rows.map((h) => (
                 <button key={h.id} onClick={() => { setSelectedId(h.id); setMode("view") }}
                   className={`w-full text-left px-4 py-3 border-b border-gray-50 hover:bg-blue-50 transition-colors ${

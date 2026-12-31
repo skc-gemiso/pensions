@@ -89,12 +89,12 @@ FK(`card_item_id → my_cost_item.id`)는 그대로 유지하되, **표시되는
 
 | 함수 | 설명 |
 |------|------|
-| `getShoppingList(category?)` | 구매 목록 최근 30건 (category 없으면 전체) |
+| `getShoppingList(category?, q?)` | 구매 목록 최근 30건 (category 없으면 전체). `q` 가 있으면 상품명·구매처·결제수단·본문 글자에서 찾아 최대 200건 |
 | `getShoppingFiles(shoppingId)` | 구매 항목의 첨부파일 목록 + 각 파일의 Signed URL |
 | `addShopping(data)` | 구매 항목 추가 |
 | `updateShopping(id, data)` | 구매 항목 수정 |
 | `deleteShopping(id)` | 구매 항목 삭제 (첨부파일 Storage 삭제 포함) |
-| `getRefList(group?)` | 참고 자료 최근 30건. `group` 기본값 `'ref'` — `category` 로 걸러 다른 메뉴 글이 섞이지 않는다 |
+| `getRefList(group?, q?)` | 참고 자료 최근 30건. `q` 가 있으면 제목·본문 글자에서 찾아 최대 200건. `group` 기본값 `'ref'` — `category` 로 걸러 다른 메뉴 글이 섞이지 않는다 |
 | `getRefFiles(refId)` | 참고 자료의 첨부파일 목록 + Signed URL |
 | `addRef(data)` | 참고 자료 추가. `data.group` 으로 구분 지정 (기본 `'ref'`) |
 | `updateRef(id, data)` | 참고 자료 수정 |
@@ -105,6 +105,10 @@ FK(`card_item_id → my_cost_item.id`)는 그대로 유지하되, **표시되는
 상세 조회 액션은 없다 — 목록(`getShoppingList`/`getRefList`)이 필요한 필드를 모두 담아 오고,
 첨부파일만 상세 화면에서 `getShoppingFiles`/`getRefFiles` 로 따로 가져온다.
 Signed URL 은 조회 시점에 1시간짜리로 새로 발급된다.
+
+**검색**: 목록이 최근 30건뿐이라 화면에서 거르지 않고 서버에서 찾는다. 띄어쓰기로 나눈 단어를 모두 포함해야 걸리고
+(`ILIKE`, 대소문자 무시, `% _` 는 글자 그대로), 본문은 HTML 태그를 뺀 글자만 본다.
+화면은 입력이 0.3초 멈추면 요청하고, 늦게 도착한 이전 결과는 버린다.
 
 ### `app/api/shopping/upload/route.ts` (POST)
 

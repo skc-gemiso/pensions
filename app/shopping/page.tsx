@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from "react"
 import AppLayout from "@/components/AppLayout"
 import RichEditor from "@/components/RichEditor"
+import ListSearch from "@/components/ListSearch"
 import { fmt } from "@/lib/fmt"
 import {
   getShoppingList, getShoppingFiles, addShopping, updateShopping, deleteShopping,
@@ -626,51 +627,64 @@ export default function ShoppingPage() {
 
   const [cards, setCards] = useState<CardItem[]>([])
   const [loading, setLoading] = useState(false)
+  const [query, setQuery] = useState("")
+  /** 입력이 멈춘 뒤에 서버로 보내는 검색어 */
+  const [search, setSearch] = useState("")
+  /** 늦게 도착한 이전 검색 결과가 최신 결과를 덮지 않게 요청 번호를 센다 */
+  const requestNo = useRef(0)
 
-  const loadShopping = useCallback(async (cat?: string) => {
+  useEffect(() => {
+    const t = setTimeout(() => setSearch(query.trim()), 300)
+    return () => clearTimeout(t)
+  }, [query])
+
+  const loadShopping = useCallback(async (cat: string, q: string) => {
+    const no = ++requestNo.current
     setLoading(true)
     try {
-      const list = await getShoppingList(cat === "all" || !cat ? undefined : cat)
-      setShoppingList(list)
+      const list = await getShoppingList(cat === "all" || !cat ? undefined : cat, q || undefined)
+      if (no === requestNo.current) setShoppingList(list)
     } finally {
-      setLoading(false)
+      if (no === requestNo.current) setLoading(false)
     }
   }, [])
 
-  const loadRef = useCallback(async () => {
+  const loadRef = useCallback(async (q: string) => {
+    const no = ++requestNo.current
     setLoading(true)
     try {
-      setRefList(await getRefList())
+      const list = await getRefList("ref", q || undefined)
+      if (no === requestNo.current) setRefList(list)
     } finally {
-      setLoading(false)
+      if (no === requestNo.current) setLoading(false)
     }
   }, [])
 
   useEffect(() => { getCardItems().then(setCards) }, [])
 
   useEffect(() => {
-    if (mode === "shopping") loadShopping(filter)
-    else loadRef()
-  }, [mode, filter, loadShopping, loadRef])
+    if (mode === "shopping") loadShopping(filter, search)
+    else loadRef(search)
+  }, [mode, filter, search, loadShopping, loadRef])
 
   function handleShoppingSaved() {
-    loadShopping(filter)
+    loadShopping(filter, search)
     setSelectedShopping(null)
   }
 
   function handleShoppingDeleted() {
     setSelectedShopping(null)
-    loadShopping(filter)
+    loadShopping(filter, search)
   }
 
   function handleRefSaved() {
-    loadRef()
+    loadRef(search)
     setSelectedRef(null)
   }
 
   function handleRefDeleted() {
     setSelectedRef(null)
-    loadRef()
+    loadRef(search)
   }
 
   return (
@@ -718,16 +732,17 @@ export default function ShoppingPage() {
         <div className="flex gap-4 h-[calc(100vh-200px)]">
           {/* 좌측 목록 */}
           <div className="w-[27rem] flex-shrink-0 bg-white rounded-xl border border-gray-200 overflow-hidden flex flex-col">
-            <div className="px-4 py-3 border-b border-gray-100 bg-gray-50">
+            <div className="px-4 py-3 border-b border-gray-100 bg-gray-50 space-y-2">
               <span className="text-sm font-semibold text-gray-600">
-                {mode === "shopping" ? "구매 목록" : "참고 자료"} ({mode === "shopping" ? shoppingList.length : refList.length}건)
+                {mode === "shopping" ? "구매 목록" : "참고 자료"} ({search ? "검색 " : ""}{fmt(mode === "shopping" ? shoppingList.length : refList.length)}건)
               </span>
+              <ListSearch value={query} onChange={setQuery} placeholder={mode === "shopping" ? "상품명·구매처·결제수단·내용 검색" : "제목·내용 검색"} />
             </div>
             <div className="flex-1 overflow-y-auto">
               {loading && <p className="text-xs text-gray-400 text-center py-8">로딩 중…</p>}
 
               {mode === "shopping" && !loading && shoppingList.length === 0 && (
-                <p className="text-xs text-gray-400 text-center py-8">항목이 없습니다</p>
+                <p className="text-xs text-gray-400 text-center py-8">{search ? "검색 결과가 없습니다" : "항목이 없습니다"}</p>
               )}
               {mode === "shopping" && shoppingList.map((s) => (
                 <button
@@ -749,7 +764,7 @@ export default function ShoppingPage() {
               ))}
 
               {mode === "ref" && !loading && refList.length === 0 && (
-                <p className="text-xs text-gray-400 text-center py-8">항목이 없습니다</p>
+                <p className="text-xs text-gray-400 text-center py-8">{search ? "검색 결과가 없습니다" : "항목이 없습니다"}</p>
               )}
               {mode === "ref" && refList.map((r) => (
                 <button
