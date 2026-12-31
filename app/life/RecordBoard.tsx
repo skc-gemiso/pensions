@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import AppLayout from "@/components/AppLayout"
 import RichEditor from "@/components/RichEditor"
 import ListSearch from "@/components/ListSearch"
+import DateRangeBar, { defaultRange, type DateRange } from "@/components/DateRangeBar"
 import { htmlToText, matchesSearch, searchTerms } from "@/lib/search"
 import { FileDropZone, FileList } from "@/components/FileAttach"
 import { fmt } from "@/lib/fmt"
@@ -351,21 +352,29 @@ export default function RecordBoard({ kind }: { kind: LifeKind }) {
   const [isRef, setIsRef] = useState(false)
   const [filter, setFilter] = useState("")
   const [query, setQuery] = useState("")
+  const [range, setRange] = useState<DateRange>(defaultRange)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [mode, setMode] = useState<"view" | "edit" | "add">("view")
   const [loadError, setLoadError] = useState("")
 
-  const loadList = useCallback(() => getLifeList(kind).then(setList), [kind])
+  const loadList = useCallback(
+    () => getLifeList(kind, range.from || undefined, range.to || undefined).then(setList),
+    [kind, range]
+  )
 
   useEffect(() => {
     // 카드 목록이 있어야 결제수단 기본값을 정할 수 있어 추가 화면을 여는 조건(options)과 함께 채운다
-    const loadOptions = Promise.all([getLifeOptions(kind), getCardItems()]).then(([o, c]) => {
-      setCards(c)
-      setOptions(o)
-    })
-    Promise.all([loadOptions, loadList()])
+    Promise.all([getLifeOptions(kind), getCardItems()])
+      .then(([o, c]) => {
+        setCards(c)
+        setOptions(o)
+      })
       .catch(() => setLoadError("기록을 불러오지 못했습니다. 새로고침해 주세요."))
-  }, [kind, loadList])
+  }, [kind])
+
+  useEffect(() => {
+    loadList().catch(() => setLoadError("기록을 불러오지 못했습니다. 새로고침해 주세요."))
+  }, [loadList])
 
   async function refresh(id: number | null) {
     setSelectedId(id)
@@ -387,7 +396,8 @@ export default function RecordBoard({ kind }: { kind: LifeKind }) {
   return (
     <AppLayout>
       <div className="max-w-7xl mx-auto">
-        <div className="flex items-center gap-1 mb-4 bg-gray-100 rounded-xl p-1 w-fit">
+        <div className="flex flex-wrap items-center gap-3 mb-4">
+        <div className="flex items-center gap-1 bg-gray-100 rounded-xl p-1 w-fit">
           {modes.map((m) => (
             <button key={m.label} onClick={() => { setIsRef(m.ref); setSelectedId(null); setMode("view") }}
               className={`px-5 py-2 rounded-lg text-sm font-medium transition-colors ${
@@ -398,7 +408,7 @@ export default function RecordBoard({ kind }: { kind: LifeKind }) {
           ))}
         </div>
 
-        {!isRef && <div className="flex flex-wrap gap-2 mb-4">
+        {!isRef && <div className="flex flex-wrap gap-2">
           {["", ...groups].map((m) => (
             <button key={m} onClick={() => { setFilter(m); if (mode === "view") setSelectedId(null) }}
               className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors border ${
@@ -408,6 +418,9 @@ export default function RecordBoard({ kind }: { kind: LifeKind }) {
             </button>
           ))}
         </div>}
+
+        {!isRef && <div className="ml-auto"><DateRangeBar value={range} onChange={setRange} /></div>}
+        </div>
 
         {!isRef && options?.groups.length === 0 && (
           <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-700">

@@ -1,6 +1,6 @@
 "use server"
 
-import { searchTerms } from "@/lib/search"
+import { searchTerms, ymdOrNull } from "@/lib/search"
 import { getPensionPool } from "@/lib/pension-db"
 import { requireAdmin } from "@/lib/guard"
 import { deleteFile as storageDeleteFile, getSignedUrl } from "@/lib/supabase-storage"
@@ -62,9 +62,6 @@ export async function getCardItems(): Promise<CardItem[]> {
 
 // ── 구매 목록 ─────────────────────────────────────────────────────────────────
 
-/** 검색어가 있으면 이만큼까지 찾는다. 없으면 최근 30건 */
-const SEARCH_LIMIT = 200
-
 /**
  * 검색 조건. 단어마다 `text` 에 들어 있어야 한다 (ILIKE, 대소문자 무시).
  * LIKE 특수문자(% _ \)는 글자 그대로 찾도록 이스케이프한다. 파라미터 번호는 start 부터 쓴다.
@@ -80,10 +77,12 @@ function searchWhere(text: string, q: string | undefined, start: number): { sql:
 /** 본문 HTML 에서 태그를 빼고 검색한다 — 태그 이름·이미지 주소에 걸리지 않게 */
 const contentText = (col: string) => `regexp_replace(COALESCE(${col}, ''), '<[^>]+>', ' ', 'g')`
 
-export async function getShoppingList(category?: string, q?: string): Promise<Shopping[]> {
+/** 구매 목록. 기간(from~to, 비우면 제한 없음) 안에서 구분·검색어로 거른다 */
+export async function getShoppingList(category?: string, q?: string, from?: string, to?: string): Promise<Shopping[]> {
   await requireAdmin()
 
-  const params: unknown[] = category ? [category] : []
+  const params: unknown[] = [ymdOrNull(from), ymdOrNull(to)]
+  if (category) params.push(category)
   const search = searchWhere(
     `concat_ws(' ', s.product_nm, s.purchase_place, cd.card_nm, c.item_nm, ${contentText("s.content")})`,
     q,
@@ -104,9 +103,10 @@ export async function getShoppingList(category?: string, q?: string): Promise<Sh
      FROM my_shopping s
      LEFT JOIN my_cost_item c ON c.id = s.card_item_id
      LEFT JOIN my_card cd ON cd.id = c.card_id
-     WHERE s.item_type = 'shopping' ${category ? "AND s.category = $1" : ""}${search.sql}
-     ORDER BY s.purchase_date DESC, s.id DESC
-     LIMIT ${search.params.length ? SEARCH_LIMIT : 30}`,
+     WHERE s.item_type = 'shopping'
+       AND s.purchase_date BETWEEN COALESCE($1::date, '-infinity') AND COALESCE($2::date, 'infinity')
+       ${category ? "AND s.category = $3" : ""}${search.sql}
+     ORDER BY s.purchase_date DESC, s.id DESC`,
     params
   )
   return rows
@@ -227,8 +227,7 @@ export async function getRefList(group: RefGroup = "ref", q?: string): Promise<S
        content, created_at::text, updated_at::text
      FROM my_shopping
      WHERE item_type = 'ref' AND category = $1${search.sql}
-     ORDER BY created_at DESC
-     LIMIT ${search.params.length ? SEARCH_LIMIT : 30}`,
+     ORDER BY created_at DESC`,
     [group, ...search.params]
   )
   return rows

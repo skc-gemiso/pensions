@@ -3,6 +3,7 @@
 import { getPensionPool } from "@/lib/pension-db"
 import { requireAdmin } from "@/lib/guard"
 import { deleteFile, getSignedUrl } from "@/lib/supabase-storage"
+import { ymdOrNull } from "@/lib/search"
 import { carNameFromEnv, healthDefaultsFromEnv, healthMembersFromEnv, insuranceCategoriesFromEnv } from "@/lib/settings"
 import {
   ARCHIVE_CATEGORIES, CAR_CATEGORIES, CONTENT_IMAGE_PATH, LIFE_SPECS, REF_GROUP, isLifeKind,
@@ -53,7 +54,8 @@ export async function getLifeOptions(kind: LifeKind): Promise<LifeOptions> {
   return { ...none, groups: CAR_CATEGORIES, car_nm: carNameFromEnv() }
 }
 
-export async function getLifeList(kind: LifeKind): Promise<LifeRecord[]> {
+/** 기록은 기간(from~to, 비우면 제한 없음)으로 거르고, 일자가 없는 참고 자료는 항상 전부 돌려준다 */
+export async function getLifeList(kind: LifeKind, from?: string, to?: string): Promise<LifeRecord[]> {
   const { table, groupCol, dateCol, hasCar } = await guardSpec(kind)
 
   const { rows } = await getPensionPool().query<LifeRecord>(
@@ -64,7 +66,10 @@ export async function getLifeList(kind: LifeKind): Promise<LifeRecord[]> {
      FROM ${table} r
      LEFT JOIN my_cost_item c ON c.id = r.card_item_id
      LEFT JOIN my_card cd ON cd.id = c.card_id
-     ORDER BY r.${dateCol} DESC NULLS LAST, r.id DESC`
+     WHERE r.${groupCol} = $1
+        OR r.${dateCol} BETWEEN COALESCE($2::date, '-infinity') AND COALESCE($3::date, 'infinity')
+     ORDER BY r.${dateCol} DESC NULLS LAST, r.id DESC`,
+    [REF_GROUP, ymdOrNull(from), ymdOrNull(to)]
   )
   return rows
 }

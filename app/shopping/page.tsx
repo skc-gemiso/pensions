@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from "react"
 import AppLayout from "@/components/AppLayout"
 import RichEditor from "@/components/RichEditor"
 import ListSearch from "@/components/ListSearch"
+import DateRangeBar, { defaultRange, type DateRange } from "@/components/DateRangeBar"
 import { fmt } from "@/lib/fmt"
 import {
   getShoppingList, getShoppingFiles, addShopping, updateShopping, deleteShopping,
@@ -630,6 +631,7 @@ export default function ShoppingPage() {
   const [query, setQuery] = useState("")
   /** 입력이 멈춘 뒤에 서버로 보내는 검색어 */
   const [search, setSearch] = useState("")
+  const [range, setRange] = useState<DateRange>(defaultRange)
   /** 늦게 도착한 이전 검색 결과가 최신 결과를 덮지 않게 요청 번호를 센다 */
   const requestNo = useRef(0)
 
@@ -638,11 +640,11 @@ export default function ShoppingPage() {
     return () => clearTimeout(t)
   }, [query])
 
-  const loadShopping = useCallback(async (cat: string, q: string) => {
+  const loadShopping = useCallback(async (cat: string, q: string, r: DateRange) => {
     const no = ++requestNo.current
     setLoading(true)
     try {
-      const list = await getShoppingList(cat === "all" || !cat ? undefined : cat, q || undefined)
+      const list = await getShoppingList(cat === "all" || !cat ? undefined : cat, q || undefined, r.from || undefined, r.to || undefined)
       if (no === requestNo.current) setShoppingList(list)
     } finally {
       if (no === requestNo.current) setLoading(false)
@@ -663,18 +665,18 @@ export default function ShoppingPage() {
   useEffect(() => { getCardItems().then(setCards) }, [])
 
   useEffect(() => {
-    if (mode === "shopping") loadShopping(filter, search)
+    if (mode === "shopping") loadShopping(filter, search, range)
     else loadRef(search)
-  }, [mode, filter, search, loadShopping, loadRef])
+  }, [mode, filter, search, range, loadShopping, loadRef])
 
   function handleShoppingSaved() {
-    loadShopping(filter, search)
+    loadShopping(filter, search, range)
     setSelectedShopping(null)
   }
 
   function handleShoppingDeleted() {
     setSelectedShopping(null)
-    loadShopping(filter, search)
+    loadShopping(filter, search, range)
   }
 
   function handleRefSaved() {
@@ -690,8 +692,9 @@ export default function ShoppingPage() {
   return (
     <AppLayout>
       <div className="max-w-7xl mx-auto">
-        {/* 모드 토글 */}
-        <div className="flex items-center gap-1 mb-4 bg-gray-100 rounded-xl p-1 w-fit">
+        {/* 모드 토글 · 구분 필터 · 기간 */}
+        <div className="flex flex-wrap items-center gap-3 mb-4">
+        <div className="flex items-center gap-1 bg-gray-100 rounded-xl p-1 w-fit">
           <button
             onClick={() => { setMode("shopping"); setSelectedShopping(null) }}
             className={`px-5 py-2 rounded-lg text-sm font-medium transition-colors ${mode === "shopping" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
@@ -706,9 +709,8 @@ export default function ShoppingPage() {
           </button>
         </div>
 
-        {/* 구매 목록 필터 */}
         {mode === "shopping" && (
-          <div className="flex gap-2 mb-4">
+          <div className="flex flex-wrap gap-2">
             {([
               { value: "all", label: "전체" },
               ...SHOPPING_CATEGORIES,
@@ -727,6 +729,9 @@ export default function ShoppingPage() {
             ))}
           </div>
         )}
+
+        {mode === "shopping" && <div className="ml-auto"><DateRangeBar value={range} onChange={setRange} /></div>}
+        </div>
 
         {/* 2-panel */}
         <div className="flex gap-4 h-[calc(100vh-200px)]">

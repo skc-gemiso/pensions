@@ -3,6 +3,11 @@
  * 띄어쓰기로 나눈 단어를 모두 포함해야 걸린다 (대소문자 무시).
  */
 
+/** YYYY-MM-DD 형식이면 그대로, 아니면 null — 서버에서 기간 값을 SQL 에 넘기기 전에 쓴다 */
+export function ymdOrNull(v: string | null | undefined): string | null {
+  return v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null
+}
+
 /** 본문 HTML 에서 태그를 빼고 글자만 남긴다 */
 export function htmlToText(html: string | null | undefined): string {
   return (html ?? "")

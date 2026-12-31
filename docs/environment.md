@@ -94,6 +94,7 @@ pensions/
 │   ├── AppLayout.tsx                     공통 사이드바 레이아웃
 │   ├── HelpModal.tsx                     공용 도움말 모달 (파란 ! 아이콘 + 탭) — H/Box/ColTable 프리미티브 포함
 │   ├── ListSearch.tsx                    목록 검색창 (쇼핑·생활 기록)
+│   ├── DateRangeBar.tsx                  목록 기간 선택 — 빠른 선택 + 시작·종료일 (쇼핑·생활 기록)
 │   ├── FileAttach.tsx                    첨부파일 목록·드롭존 (생활 기록·투자 이력)
 │   ├── RichEditor.tsx                    쇼핑·투자 이력·생활 기록 본문 리치 에디터 (TipTap)
 │   ├── rich-editor-indent.ts             에디터 들여쓰기 확장 (`data-indent` 로 저장, 모양은 globals.css)
@@ -115,7 +116,7 @@ pensions/
 │   ├── card-crypto.ts                    카드 민감정보 AES-256-GCM 암/복호화
 │   ├── power-calc.ts                     전기요금 계산 (계절 안분 일할계산·누진·복지할인)
 │   ├── jangam2.ts                        data/jangam2.md 파서 (서버 전용, 의존성 없음)
-│   ├── search.ts                         목록 검색 도움 함수 — htmlToText / searchTerms / matchesSearch
+│   ├── search.ts                         목록 검색 도움 함수 — htmlToText / searchTerms / matchesSearch / ymdOrNull
 │   └── fmt.ts                            공유 숫자 유틸 — fmt / cc / fmtKRW / fmtShares
 ├── auth.ts                               NextAuth v5 설정
 ├── middleware.ts                         라우트 보호 미들웨어

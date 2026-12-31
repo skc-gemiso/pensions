@@ -89,12 +89,12 @@ FK(`card_item_id → my_cost_item.id`)는 그대로 유지하되, **표시되는
 
 | 함수 | 설명 |
 |------|------|
-| `getShoppingList(category?, q?)` | 구매 목록 최근 30건 (category 없으면 전체). `q` 가 있으면 상품명·구매처·결제수단·본문 글자에서 찾아 최대 200건 |
+| `getShoppingList(category?, q?, from?, to?)` | 구매 목록. 구매일이 기간(`from`~`to`, 비우면 제한 없음) 안인 것 전부. `category` 없으면 전체, `q` 가 있으면 상품명·구매처·결제수단·본문 글자에서 찾는다 |
 | `getShoppingFiles(shoppingId)` | 구매 항목의 첨부파일 목록 + 각 파일의 Signed URL |
 | `addShopping(data)` | 구매 항목 추가 |
 | `updateShopping(id, data)` | 구매 항목 수정 |
 | `deleteShopping(id)` | 구매 항목 삭제 (첨부파일 Storage 삭제 포함) |
-| `getRefList(group?, q?)` | 참고 자료 최근 30건. `q` 가 있으면 제목·본문 글자에서 찾아 최대 200건. `group` 기본값 `'ref'` — `category` 로 걸러 다른 메뉴 글이 섞이지 않는다 |
+| `getRefList(group?, q?)` | 참고 자료 전부 (일자가 없어 기간 조건 없음). `q` 가 있으면 제목·본문 글자에서 찾는다. `group` 기본값 `'ref'` — `category` 로 걸러 다른 메뉴 글이 섞이지 않는다 |
 | `getRefFiles(refId)` | 참고 자료의 첨부파일 목록 + Signed URL |
 | `addRef(data)` | 참고 자료 추가. `data.group` 으로 구분 지정 (기본 `'ref'`) |
 | `updateRef(id, data)` | 참고 자료 수정 |
@@ -106,7 +106,10 @@ FK(`card_item_id → my_cost_item.id`)는 그대로 유지하되, **표시되는
 첨부파일만 상세 화면에서 `getShoppingFiles`/`getRefFiles` 로 따로 가져온다.
 Signed URL 은 조회 시점에 1시간짜리로 새로 발급된다.
 
-**검색**: 목록이 최근 30건뿐이라 화면에서 거르지 않고 서버에서 찾는다. 띄어쓰기로 나눈 단어를 모두 포함해야 걸리고
+**기간**: 구매 목록 상단 오른쪽의 기간 선택(`components/DateRangeBar.tsx`). 기본은 최근 1년이고 종료일은 비워 둔다.
+1개월·3개월·1년·3년·전체 버튼과 시작·종료일 입력. 건수 제한은 없다.
+
+**검색**: 서버에서 찾는다 (기간·구분과 함께 적용). 띄어쓰기로 나눈 단어를 모두 포함해야 걸리고
 (`ILIKE`, 대소문자 무시, `% _` 는 글자 그대로), 본문은 HTML 태그를 뺀 글자만 본다.
 화면은 입력이 0.3초 멈추면 요청하고, 늦게 도착한 이전 결과는 버린다.
 
